@@ -75,6 +75,8 @@ class Admin extends CI_Controller {
   $today_deposit = $this->queries->get_today_total_depost($comp_id);
   $today_principal = $this->queries->get_sum_principal_paid_today($comp_id);
   $today_interest= $this->queries->get_sum_interest_paid_today($comp_id);
+  $loan_request_data = $this->queries->get_loan_request($comp_id);
+  $total_loan_requested = $loan_request_data->loan_request ?? 0;
 
 
   // echo "<pre>";
@@ -96,7 +98,8 @@ class Admin extends CI_Controller {
   'monthly_interest'=> $monthly_interest,
   'today_interest' =>  $today_interest,
    'rejesho' => $rejesho , 'total_malazo' => $total_malazo, 'total_remain_amount' => $total_remain_amount,
-  'total_zidi'=>$total_zidi]);
+  'total_zidi'=>$total_zidi,
+  'total_loan_requested'=>$total_loan_requested]);
 	}
 
   public function get_interest()

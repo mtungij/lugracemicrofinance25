@@ -40,32 +40,70 @@
 
                     <div class="card">
                         <div class="row profile_state">
-                            <div class="col-lg-6 col-6">
+                            <div class="col-lg-6 col-md-6 col-sm-12 col-12 mb-3">
                                 <div class="body">
-                                    <!-- <i class="fa fa-thumbs-up"></i> -->
-                                <?php if ($customer->passport == TRUE) {
-                                     ?>
-                                <div class="profile-image"> <img src="<?php echo base_url().$customer->passport; ?>" class="rounded-circle" alt="customer image" style="width: 130px;height: 130px;">
-                                      </div>
-                                 <?php }else{ ?>
-                                <div class="profile-image"> <img src="<?php echo base_url().'assets/img/male.jpeg'; ?>" class="rounded-circle" alt="customer image" style="width: 130px;height: 130px;">
-                                      </div>
-                                    <?php } ?>
-                                    <small><?php echo $customer->f_name; ?> <?php echo $customer->m_name; ?> <?php echo $customer->l_name; ?></small>
+                                   <div class="card" style="border:1px solid #e0e0e0;border-radius:8px;padding:12px;min-height:300px;width:100%;">
+                                       <div class="text-center mb-2">
+                                           <?php if ($customer->passport == TRUE) { ?>
+                                           <img src="<?php echo base_url().$customer->passport; ?>" class="rounded-circle" alt="customer image" style="width:100px;height:100px;object-fit:cover;">
+                                           <?php } else { ?>
+                                           <img src="<?php echo base_url().'assets/img/male.jpeg'; ?>" class="rounded-circle" alt="customer image" style="width:100px;height:100px;object-fit:cover;">
+                                           <?php } ?>
+                                           <div><small class="text-muted">Customer Passport</small></div>
+                                       </div>
+                                       <table class="table table-sm mb-0">
+                                           <tr>
+                                               <th style="width:45%">Full Name</th>
+                                               <td><?= htmlspecialchars($customer->f_name.' '.$customer->m_name.' '.$customer->l_name) ?></td>
+                                           </tr>
+                                           <tr>
+                                               <th>Phone</th>
+                                               <td><?= htmlspecialchars($customer->phone_no) ?></td>
+                                           </tr>
+                                           <tr>
+                                               <th>Ward</th>
+                                               <td><?= htmlspecialchars($customer->ward) ?></td>
+                                           </tr>
+                                           <tr>
+                                               <th>Street</th>
+                                               <td><?= htmlspecialchars($customer->street) ?></td>
+                                           </tr>
+                                       </table>
+                                   </div>
                                 </div>
                             </div>
-                            <div class="col-lg-6 col-6">
+                            <div class="col-lg-6 col-md-6 col-sm-12 col-12 mb-3">
                                 <div class="body">
-                                   <!--  <i class="fa fa-star"></i> -->
-                                   <?php if ($local_oficer->cont_attachment == TRUE) {
-                                     ?>
-                                <div class="profile-image"> <img src="<?php echo base_url().$local_oficer->cont_attachment; ?>" class="rounded-circle" alt="customer image" style="width: 130px;height: 130px;">
-                                      </div>
-                                 <?php }else{ ?>
-                                <div class="profile-image"> <img src="<?php echo base_url().'assets/img/male.jpeg'; ?>" class="rounded-circle" alt="customer image" style="width: 130px;height: 130px;">
-                                      </div>
-                                    <?php } ?>
-                                    <small>Loan Passport</small>
+                                   <?php 
+                                   $sp = !empty($sponser_detail) ? $sponser_detail[0] : null; ?>
+                                   <div class="card" style="border:1px solid #e0e0e0;border-radius:8px;padding:12px;min-height:300px;width:100%;">
+                                       <div class="text-center mb-2">
+                                           <?php if (!empty($sp->sp_passport)) { ?>
+                                           <img src="<?php echo base_url().$sp->sp_passport; ?>" class="rounded-circle" alt="sponsor passport" style="width:100px;height:100px;object-fit:cover;">
+                                           <?php } else { ?>
+                                           <img src="<?php echo base_url().'assets/img/male.jpeg'; ?>" class="rounded-circle" alt="sponsor passport" style="width:100px;height:100px;object-fit:cover;">
+                                           <?php } ?>
+                                           <div><small class="text-muted">Sponsor Passport</small></div>
+                                       </div>
+                                       <table class="table table-sm mb-0">
+                                           <tr>
+                                               <th style="width:45%">Full Name</th>
+                                               <td><?= !empty($sp) ? htmlspecialchars($sp->sp_name.' '.$sp->sp_mname.' '.$sp->sp_lname) : '-' ?></td>
+                                           </tr>
+                                           <tr>
+                                               <th>Phone</th>
+                                               <td><?= !empty($sp) ? htmlspecialchars($sp->sp_phone_no) : '-' ?></td>
+                                           </tr>
+                                           <tr>
+                                               <th>Relationship</th>
+                                               <td><?= !empty($sp) ? htmlspecialchars($sp->sp_relation) : '-' ?></td>
+                                           </tr>
+                                           <tr>
+                                               <th>Business</th>
+                                               <td><?= !empty($sp) ? htmlspecialchars($sp->sp_bussines_area) : '-' ?></td>
+                                           </tr>
+                                       </table>
+                                   </div>
                                 </div>
                             </div>
                            
@@ -74,90 +112,7 @@
                     </div>
                 </div>
 
-                  
-                <div class="col-lg-12">
-                    <div class="card">
-                          <div class="body">
-                            <div class="table-responsive">
-                                <table class="table table-hover j-basic-example dataTable table-custom">
-                                    <thead class="thead-primary">
-                                        <tr>
-                                            <th>Full Name</th>
-                                            <th>Phone Number</th>
-                                            <th>Employee</th>
-                                            <th>Branch</th>
-                                            <th>District</th>
-                                            <th>Ward</th>
-                                            <th>Street</th>
-                                        </tr>
-                                    </thead>
-                                   
-                                    <tbody>
-                                        <?php $no = 1; ?>
-                                        <?php //foreach ($loan_category as $loan_categorys): ?>
-                                        <tr>
-                                            <td><?php echo $customer->f_name; ?> <?php echo $customer->m_name; ?> <?php echo $customer->l_name; ?></td>
-                                            <td><?php echo $customer->phone_no; ?></td>
-                                            <td><?php echo $customer->empl_name; ?></td>
-                                            <td><?php echo $customer->blanch_name; ?></td>
-                                            <td><?php echo $customer->district; ?></td>
-                                            <td><?php echo $customer->ward; ?></td>
-                                            <td><?php echo $customer->street; ?></td>
-                                        </tr>
-                               <?php //endforeach; ?>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                    </div>
-                </div>
-
-                
-               
-                <div class="col-lg-12">
-                    <div class="card">
-                          <div class="body">
-                            <div class="header">
-                              <h2>Guarantors List</h2>
-                            </div>
-                            <div class="table-responsive">
-                                <table class="table table-hover j-basic-example dataTable table-custom">
-                                    <thead class="thead-primary">
-                                        <tr>
-                                            <th>S/N</th>
-                                            <th>Full Name</th>
-                                            <th>Phone Number</th>
-                                            <th>Relationship</th>
-                                            <!-- <th>Action</th> -->
-                                        </tr>
-                                    </thead>
-                                   
-                                    <tbody>
-                                        <?php $no = 1; ?>
-                                        <?php foreach($sponser_detail as $sponsers_datas): ?>
-                                        <tr>
-                                            <td><?php echo $no++; ?>.</td>
-                                            <td><?php echo $sponsers_datas->sp_name; ?> <?php echo $sponsers_datas->sp_mname; ?> <?php echo $sponsers_datas->sp_lname; ?></td>
-                                            <td><?php echo $sponsers_datas->sp_phone_no; ?></td>
-                                            <td><?php echo $sponsers_datas->sp_relation; ?></td>
-                                         <!--    <td><a href="" class="btn btn-sm btn-icon btn-pure btn-primary on-default m-r-5 button-edit"
-                                            data-toggle="modal" data-target="#addcontact1<?php //echo $sponsers_datas->sp_id; ?>" data-original-title="Edit"><i class="icon-pencil"></i>
-                                        </a>
-                                       
-                                    </td> -->
-                                </tr>
-                               <?php endforeach; ?>
-
-
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                    </div>
-                </div>
-
+           
                 <div class="col-lg-12">
                     <div class="card">
                           <div class="body">

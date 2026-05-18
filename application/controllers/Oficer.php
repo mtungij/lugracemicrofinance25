@@ -1096,11 +1096,24 @@ public function modify_sponser($sp_id,$customer_id){
     	$this->form_validation->set_rules('sp_relation','Sponser relation','required');
     	$this->form_validation->set_error_delimiters('<div class="text-danger">','</div>');
     	if ($this->form_validation->run()) {
-    		$data = $this->input->post();
+      $data = array(
+        'sp_name'=> $this->input->post('sp_name'),
+        'sp_mname'=> $this->input->post('sp_mname'),
+        'sp_lname'=> $this->input->post('sp_lname'),
+        'sp_phone_no'=> $this->input->post('sp_phone_no'),
+        'sp_relation'=> $this->input->post('sp_relation')
+      );
       //         echo "<pre>";
     		// print_r($data);
     		//       exit();
     		$this->load->model('queries');
+      $passport = $this->upload_sponser_passport();
+      if ($passport === false) {
+        return redirect('oficer/edit_viewSponser/'.$customer_id);
+      }
+      if (!empty($passport)) {
+        $data['sp_passport'] = $passport;
+      }
     		if ($this->queries->update_sponser($sp_id,$data)) {
     			$this->session->set_flashdata('massage','Sponsers information Updated successfully');
     		}else{
@@ -1144,7 +1157,7 @@ public function modify_sponser($sp_id,$customer_id){
             $data = array(
             'sp_name'=> $this->input->post('sp_name'),
             'sp_mname'=> $this->input->post('sp_mname'),
-            'customer_id'=> $this->input->post('customer_id'),
+            'customer_id'=> $customer_id,
             'comp_id'=> $this->input->post('comp_id'),
             'sp_lname'=> $this->input->post('sp_lname'),
             'sp_phone_no'=> $this->input->post('sp_phone_no'),
@@ -1156,15 +1169,94 @@ public function modify_sponser($sp_id,$customer_id){
             //  echo "</pre>";
             //   exit();
 
-           $this->load->model('queries'); 
-           $data = $this->queries->insert_sponser_info($data);
-            //Storing insertion status message.
-            if($data){
-            	$this->session->set_flashdata('massage','Gualantors information Saved successfully');
-               }else{
-                $this->session->set_flashdata('error','Data failed!!');
-            }
-        return redirect("oficer/edit_viewSponser/".$customer_id);        
+       $this->load->model('queries');
+
+      $passport = $this->upload_sponser_passport();
+       if ($passport === false) {
+        return redirect("oficer/edit_viewSponser/".$customer_id);
+       }
+
+       if (!empty($passport)) {
+        $data['sp_passport'] = $passport;
+       }
+
+       $existing_sponser = $this->queries->get_sponser($customer_id);
+
+       if ($existing_sponser) {
+      // Keep existing created_at; only update guarantor details.
+      unset($data['created_at']);
+      unset($data['customer_id']);
+      $result = $this->queries->update_sponser($existing_sponser->sp_id, $data);
+      if($result){
+	            $this->session->set_flashdata('massage','Only one guarantor is allowed. Existing guarantor updated successfully');
+         }else{
+        $this->session->set_flashdata('error','Data failed!!');
+      }
+       } else {
+      $result = $this->queries->insert_sponser_info($data);
+      //Storing insertion status message.
+      if($result){
+	            $this->session->set_flashdata('massage','Guarantors information Saved successfully');
+         }else{
+        $this->session->set_flashdata('error','Data failed!!');
+      }
+       }
+        return redirect("oficer/loan_applicationForm/".$customer_id);        
+    }
+
+    private function upload_sponser_passport(){
+      $cropped = $this->input->post('sp_passport_cropped');
+      if (!empty($cropped)) {
+        $upload_path = 'assets/upload/sponser/';
+        if (!is_dir($upload_path)) {
+          mkdir($upload_path, 0755, true);
+        }
+
+        if (strpos($cropped, 'base64,') !== false) {
+          $cropped = explode('base64,', $cropped, 2)[1];
+        }
+
+        $decoded = base64_decode($cropped);
+        if ($decoded === false) {
+          $this->session->set_flashdata('error', 'Invalid cropped passport image data');
+          return false;
+        }
+
+        $filename = uniqid().'.png';
+        $filepath = $upload_path.$filename;
+        if (file_put_contents($filepath, $decoded) === false) {
+          $this->session->set_flashdata('error', 'Failed to save sponsor passport image');
+          return false;
+        }
+
+        return $filepath;
+      }
+
+      if (empty($_FILES['sp_passport']['name'])) {
+        return '';
+      }
+
+      $upload_path = 'assets/upload/sponser/';
+      if (!is_dir($upload_path)) {
+        mkdir($upload_path, 0755, true);
+      }
+
+      $config['upload_path'] = $upload_path;
+      $config['allowed_types'] = 'jpg|jpeg|png|gif';
+      $config['max_size'] = '8192';
+      $config['remove_spaces'] = TRUE;
+      $config['encrypt_name'] = TRUE;
+
+      $this->load->library('upload');
+      $this->upload->initialize($config);
+
+      if($this->upload->do_upload('sp_passport')){
+        $uploadData = $this->upload->data();
+        return $upload_path.$uploadData['file_name'];
+      }
+
+      $this->session->set_flashdata('error', strip_tags($this->upload->display_errors()));
+      return false;
     }
 
 

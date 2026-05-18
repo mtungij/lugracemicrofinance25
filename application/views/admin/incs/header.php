@@ -11,6 +11,15 @@
 <meta name="author" content="WrapTheme, design by: ThemeMakker.com">
 
 <link rel="icon" href="favicon.ico" type="image/x-icon">
+
+<!-- PWA -->
+<link rel="manifest" href="<?php echo base_url(); ?>manifest.json">
+<meta name="theme-color" content="#1a73e8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="loan-pocket">
+<link rel="apple-touch-icon" href="<?php echo base_url(); ?>assets/img/logo.png">
+<!-- End PWA -->
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
 <!-- VENDOR CSS -->
@@ -95,6 +104,56 @@ button:focus {
 
 </head>
 <body class="theme-cyan">
+
+<!-- PWA Install Banner -->
+<div id="pwa-install-banner" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:9999;background:#1a73e8;color:#fff;padding:12px 20px;align-items:center;justify-content:space-between;box-shadow:0 -2px 8px rgba(0,0,0,0.2);">
+    <div style="display:flex;align-items:center;gap:10px;">
+        <img src="<?php echo base_url(); ?>assets/img/logo.png" style="width:36px;height:36px;border-radius:8px;object-fit:cover;">
+        <div>
+            <strong style="font-size:14px;">loan-pocket</strong>
+            <div style="font-size:12px;opacity:.85;">Install app for quick access</div>
+        </div>
+    </div>
+    <div style="display:flex;gap:8px;">
+        <button id="pwa-install-btn" style="background:#fff;color:#1a73e8;border:none;padding:6px 16px;border-radius:20px;font-weight:600;cursor:pointer;font-size:13px;">Install</button>
+        <button id="pwa-dismiss-btn" style="background:transparent;color:#fff;border:1px solid rgba(255,255,255,0.5);padding:6px 12px;border-radius:20px;cursor:pointer;font-size:13px;">Later</button>
+    </div>
+</div>
+
+<script>
+// Register service worker
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+        navigator.serviceWorker.register('<?php echo base_url(); ?>sw.js')
+            .catch(function (err) { console.warn('SW registration failed:', err); });
+    });
+}
+
+// PWA install prompt
+var deferredPrompt;
+var banner = document.getElementById('pwa-install-banner');
+
+window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredPrompt = e;
+    if (!sessionStorage.getItem('pwa-dismissed')) {
+        banner.style.display = 'flex';
+    }
+});
+
+document.getElementById('pwa-install-btn').addEventListener('click', function () {
+    banner.style.display = 'none';
+    if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then(function () { deferredPrompt = null; });
+    }
+});
+
+document.getElementById('pwa-dismiss-btn').addEventListener('click', function () {
+    banner.style.display = 'none';
+    sessionStorage.setItem('pwa-dismissed', '1');
+});
+</script>
 <script src="<?php echo base_url() ?>assets/js/cdn.min.js"></script>
 <script src="<?php echo base_url() ?>assets/js/cdn2.min.js"></script>
 

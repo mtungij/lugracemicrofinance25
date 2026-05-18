@@ -2,6 +2,16 @@
 <?php include('incs/nav.php'); ?>
 <?php include('incs/side.php'); ?>
 
+<style type="text/css">
+    .sponsor-preview {
+        overflow: hidden;
+        width: 160px;
+        height: 160px;
+        margin: 10px;
+        border: 1px solid #ddd;
+    }
+</style>
+
     <div id="main-content" class="profilepage_2 blog-page">
         <div class="container-fluid">
             <div class="block-header">
@@ -100,99 +110,6 @@
 
                     </div>
                 </div>
-
-                <?php if(@$sponser->customer_id == TRUE){ ?>
-               
-                <div class="col-lg-12">
-                    <div class="card">
-                          <div class="body">
-                            <div class="header">
-                              <h2><?php echo $this->lang->line("Guarantors_menu") ?></h2>
-                            </div>
-                            <div class="table-responsive">
-                                <table class="table table-hover j-basic-example dataTable table-custom">
-                                    <thead class="thead-primary">
-                                        <tr>
-                                            <th><?php echo $this->lang->line("full_name_menu") ?></th>
-                                            <th><?php echo $this->lang->line("phone_number_menu") ?></th>
-                                            <th><?php echo $this->lang->line("relationship") ?></th>
-                                            <th><?php echo $this->lang->line("action_menu") ?></th>
-                                        </tr>
-                                    </thead>
-                                   
-                                    <tbody>
-                                        <?php $no = 1; ?>
-                                        <?php foreach($sponsers_data as $sponsers_datas): ?>
-                                        <tr>
-                                            <td><?php echo $sponsers_datas->sp_name; ?> <?php echo $sponsers_datas->sp_mname; ?> <?php echo $sponsers_datas->sp_lname; ?></td>
-                                            <td><?php echo $sponsers_datas->sp_phone_no; ?></td>
-                                            <td><?php echo $sponsers_datas->sp_relation; ?></td>
-                                            <td><a href="" class="btn btn-sm btn-icon btn-pure btn-primary on-default m-r-5 button-edit"
-                                            data-toggle="modal" data-target="#addcontact1<?php echo $sponsers_datas->sp_id; ?>" data-original-title="Edit"><i class="icon-pencil"></i>
-                                        </a>
-                                       
-                                    </td>
-                                </tr>
-
-                <div class="modal fade" id="addcontact1<?php echo $sponsers_datas->sp_id; ?>" tabindex="-1" role="dialog">
-    <div class="modal-dialog modal-lg" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h6 class="title" id="defaultModalLabel"><?php echo $this->lang->line("update_menu") ?></h6>
-            </div>
-            <?php echo form_open("oficer/modify_sponser/{$sponsers_datas->sp_id}/{$sponsers_datas->customer_id}"); ?>
-            <div class="modal-body">
-                <div class="row clearfix">
-                             <div class="col-lg-4 col-6">
-                          <span><?php echo $this->lang->line("first_name_menu"); ?>:</span>
-                            <input type="text" class="form-control" id="sp_name" value="<?php echo $sponsers_datas->sp_name ?>" placeholder="First name" name="sp_name" autocomplete="off">
-                        </div>
-                               <div class="col-lg-4 col-6">
-                              <span><?php echo $this->lang->line("midle_name_menu"); ?>:</span>
-                                <input type="text" class="form-control" id="sp_mname" value="<?php echo $sponsers_datas->sp_mname ?>" placeholder="Enter Middle name" name="sp_mname" autocomplete="off">
-                            </div>
-                                 <div class="col-lg-4 col-6">
-                      <span><?php echo $this->lang->line("last_name_menu"); ?>:</span>
-                        <input type="text" class="form-control" value="<?php echo $sponsers_datas->sp_lname ?>" id="sp_lname" placeholder="Enter Last name" name="sp_lname" autocomplete="off">
-                    </div>
-                    <div class="col-lg-6 col-6">
-                      <span><?php echo $this->lang->line("phone_number_menu") ?>:</span>  
-                        <input type="number" class="form-control" value="<?php echo $sponsers_datas->sp_phone_no ?>" id="sp_phone_no" placeholder="Enter Phone number" name="sp_phone_no" autocomplete="off">
-                    </div>
-                   
-                     <div class="col-lg-6 col-12">
-                      <span><?php echo $this->lang->line("relationship") ?>:</span>  
-                        <input type="text" class="form-control" id="sp_relation" value="<?php echo $sponsers_datas->sp_relation ?>" placeholder="Enter Reationship With Customer" name="sp_relation" autocomplete="off">
-                    </div>
-                               
-                    
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="submit" class="btn btn-primary"><?php echo $this->lang->line("update_menu"); ?></button>
-                <button type="button" class="btn btn-secondary" data-dismiss="modal"><?php echo $this->lang->line("close_menu") ?></button>
-            </div>
-            <?php echo form_close(); ?>
-        </div>
-    </div>
-</div>
-
-                               <?php endforeach; ?>
-
-
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                    </div>
-                </div>
-                <?php }else{
-                 ?>
-
-                 <?php } ?>
-
-
                                 <div class="col-md-12">
                     <div class="card">
                         <div class="header">
@@ -200,17 +117,25 @@
                         </div>
                         <div class="body">
 
-            <?php echo form_open("oficer/create_sponser/{$customer->customer_id}"); ?>
+                        <?php
+                            $sp_name = !empty($sponser->sp_name) ? $sponser->sp_name : '';
+                            $sp_mname = !empty($sponser->sp_mname) ? $sponser->sp_mname : '';
+                            $sp_lname = !empty($sponser->sp_lname) ? $sponser->sp_lname : '';
+                            $sp_phone_no = !empty($sponser->sp_phone_no) ? $sponser->sp_phone_no : '';
+                            $sp_relation = !empty($sponser->sp_relation) ? $sponser->sp_relation : '';
+                            $sp_passport = !empty($sponser->sp_passport) ? $sponser->sp_passport : '';
+                        ?>
+            <?php echo form_open_multipart("oficer/create_sponser/{$customer->customer_id}", array('id' => 'sponsor-create-form')); ?>
                             <div class="row">
 
     <div class="col-lg-4 col-6">
       <span><?php echo $this->lang->line("first_name_menu"); ?>:</span>
-        <input type="text" class="form-control" id="sp_name" placeholder="<?php echo $this->lang->line("first_name_menu"); ?>" name="sp_name" autocomplete="off">
+                <input type="text" class="form-control" id="sp_name" placeholder="<?php echo $this->lang->line("first_name_menu"); ?>" name="sp_name" value="<?php echo $sp_name; ?>" autocomplete="off">
     </div>
 
     <div class="col-lg-4 col-6">
       <span><?php echo $this->lang->line("midle_name_menu"); ?>:</span>
-        <input type="text" class="form-control" id="sp_mname" placeholder="<?php echo $this->lang->line("midle_name_menu"); ?>" name="sp_mname" autocomplete="off">
+                <input type="text" class="form-control" id="sp_mname" placeholder="<?php echo $this->lang->line("midle_name_menu"); ?>" name="sp_mname" value="<?php echo $sp_mname; ?>" autocomplete="off">
     </div>
 
     <input type="hidden" name="customer_id"  id="customer_id" value="<?php echo $customer->customer_id; ?>">
@@ -218,32 +143,62 @@
 
     <div class="col-lg-4 col-6">
       <span><?php echo $this->lang->line("last_name_menu"); ?>:</span>
-        <input type="text" class="form-control" id="sp_lname" placeholder="<?php echo $this->lang->line("last_name_menu"); ?>" name="sp_lname" autocomplete="off">
+                <input type="text" class="form-control" id="sp_lname" placeholder="<?php echo $this->lang->line("last_name_menu"); ?>" name="sp_lname" value="<?php echo $sp_lname; ?>" autocomplete="off">
     </div>
     <div class="col-lg-6 col-6">
       <span><?php echo $this->lang->line("phone_number_menu") ?>:</span>  
-        <input type="number" class="form-control" id="sp_phone_no" placeholder="<?php echo $this->lang->line("phone_number_menu") ?>" name="sp_phone_no" autocomplete="off">
+                <input type="number" class="form-control" id="sp_phone_no" placeholder="<?php echo $this->lang->line("phone_number_menu") ?>" name="sp_phone_no" value="<?php echo $sp_phone_no; ?>" autocomplete="off">
     </div>
    
      <div class="col-lg-6 col-12">
       <span><?php echo $this->lang->line("relationship") ?></span>  
-        <input type="text" class="form-control" id="sp_relation" placeholder="<?php echo $this->lang->line("relationship") ?>" name="sp_relation" autocomplete="off">
+                <input type="text" class="form-control" id="sp_relation" placeholder="<?php echo $this->lang->line("relationship") ?>" name="sp_relation" value="<?php echo $sp_relation; ?>" autocomplete="off">
     </div>
+
+                <div class="col-lg-12 col-12">
+                        <span>Sponsor Passport Photo</span>
+                                                <input type="file" class="form-control sponsor-image" name="sp_passport" accept="image/*" <?php echo empty($sp_passport) ? 'required' : ''; ?>>
+                        <input type="hidden" name="sp_passport_cropped" id="sp_passport_cropped">
+                                                <?php if (!empty($sp_passport)) { ?>
+                                                    <img src="<?php echo base_url().$sp_passport; ?>" class="img-thumbnail" style="margin-top:8px;width:90px;height:90px;" alt="Sponsor passport">
+                                                <?php } ?>
+                                                <small class="text-muted">After selecting image, cropper will open and submit after crop.</small>
+                </div>
       </div>
     </div>
     <br>
 
     <div class="text-center">
-    <button type="submit" class="btn btn-primary"><i class="icon-drawer"><?php echo $this->lang->line("save_menu") ?></i></button>
-     <?php if (@$data_loan_desc->loan_status == 'open' || @$data_loan_desc->loan_status == 'reject' || @$data_loan_desc->loan_status == 'out' || @$data_loan_desc->loan_status == 'withdrawal') {
-      ?>
-   <a href="<?php echo base_url("oficer/loan_applicationForm/{$customer->customer_id}"); ?>" class="btn btn-primary"><?php echo $this->lang->line("skip_menu"); ?></a>
-  <?php }else{ ?>
-    <a href="<?php echo base_url("oficer/loan_applicationForm/{$customer->customer_id}"); ?>" class="btn btn-primary"><?php echo $this->lang->line("skip_menu"); ?></a>
-    <?php } ?>
+    <button type="submit" class="btn btn-primary"><i class="icon-drawer"><?php echo !empty($sponser->customer_id) ? $this->lang->line("update_menu") : $this->lang->line("save_menu"); ?></i></button>
     </div>
                             
                             <?php echo form_close();  ?>
+                                                        <div class="modal fade" id="sponsorCropModal" tabindex="-1" role="dialog" aria-hidden="true">
+                                                            <div class="modal-dialog" role="document">
+                                                                <div class="modal-content">
+                                                                    <div class="modal-header">
+                                                                        <h5 class="modal-title">Crop Sponsor Passport</h5>
+                                                                        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                                                                            <span aria-hidden="true">&times;</span>
+                                                                        </button>
+                                                                    </div>
+                                                                    <div class="modal-body">
+                                                                        <div class="row">
+                                                                            <div class="col-md-6 col-6">
+                                                                                <img id="sponsor-crop-image" style="max-width: 100%;">
+                                                                            </div>
+                                                                            <div class="col-md-6 col-6">
+                                                                                <div class="sponsor-preview"></div>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                    <div class="modal-footer">
+                                                                        <button type="button" class="btn btn-primary" id="crop-sponsor-passport">Crop and Submit</button>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+
                         </div>
                     </div>
                 </div> 
@@ -272,6 +227,79 @@
    _age.value = age;
  //alert(age)
 }
+</script>
+
+<script>
+    (function(){
+        var cropModal = $('#sponsorCropModal');
+        var image = document.getElementById('sponsor-crop-image');
+        var form = document.getElementById('sponsor-create-form');
+        var cropper = null;
+        var activeForm = null;
+        var activeHiddenField = null;
+
+        if (!image) {
+            return;
+        }
+
+        $('body').on('change', '.sponsor-image', function(e){
+            var files = e.target.files;
+            if (!files || !files.length) {
+                return;
+            }
+
+            var file = files[0];
+            if (file.type.indexOf('image/') !== 0) {
+                alert('Please select an image file');
+                e.target.value = '';
+                return;
+            }
+
+            activeForm = $(this).closest('form')[0];
+            if (!activeForm) {
+                return;
+            }
+
+            activeHiddenField = activeForm.querySelector('input[name="sp_passport_cropped"]');
+            if (!activeHiddenField) {
+                activeHiddenField = document.createElement('input');
+                activeHiddenField.type = 'hidden';
+                activeHiddenField.name = 'sp_passport_cropped';
+                activeForm.appendChild(activeHiddenField);
+            }
+
+            image.src = URL.createObjectURL(file);
+            cropModal.modal('show');
+        });
+
+        cropModal.on('shown.bs.modal', function(){
+            cropper = new Cropper(image, {
+                aspectRatio: 1,
+                viewMode: 3,
+                preview: '.sponsor-preview'
+            });
+        }).on('hidden.bs.modal', function(){
+            if (cropper) {
+                cropper.destroy();
+                cropper = null;
+            }
+        });
+
+        $('#crop-sponsor-passport').on('click', function(){
+            if (!cropper || !activeForm || !activeHiddenField) {
+                return;
+            }
+
+            var canvas = cropper.getCroppedCanvas({
+                width: 300,
+                height: 300
+            });
+
+            activeHiddenField.value = canvas.toDataURL('image/png');
+            cropModal.modal('hide');
+            activeForm.submit();
+        });
+    })();
 </script>
 
 

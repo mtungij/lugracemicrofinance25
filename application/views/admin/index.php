@@ -173,6 +173,7 @@
                         </a>
                     </div>
                 </div>
+
             </div>
 
 
@@ -511,7 +512,7 @@
                         <div class="icon"><img src="<?php echo base_url() ?>assets/img/aplication.png" style="width: 44px; height: 44px;"></div>
                         <div class="content">
                             <div class="text" style="color:black;">Loan Requested</div>
-                            <!-- <div class="number">123</div> -->
+                            <div class="number"><span style="background:#e74c3c;color:#fff;border-radius:50%;display:inline-block;min-width:28px;height:28px;line-height:28px;text-align:center;font-size:13px;font-weight:bold;padding:0 6px;"><?= $total_loan_requested ?></span></div>
                         </div>
                     </div>
                     </a>

@@ -39,10 +39,56 @@
 
 
 
+        <style>
+            .equal-card-row {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: stretch;
+                margin-left: -12px;
+                margin-right: -12px;
+            }
+
+            .equal-card-col {
+                padding-left: 12px;
+                padding-right: 12px;
+                margin-bottom: 20px;
+                width: 100%;
+            }
+
+            .summary-card-col {
+                padding-left: 12px;
+                padding-right: 12px;
+                margin-bottom: 20px;
+                width: 100%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+
+            .equal-card-col > .card {
+                height: 100%;
+            }
+
+            .summary-table-wrap {
+                width: 100%;
+                max-width: 100%;
+            }
+
+            @media (min-width: 992px) {
+                .equal-card-col {
+                    width: 32%;
+                }
+
+                .summary-card-col {
+                    width: 36%;
+                }
+            }
+        </style>
+
         <div class="row clearfix">
             <div class="col-lg-12 col-md-12">
-                <div class="row">
-                    <div class="col-lg-4">
+                <div class="equal-card-row">
+                    <div class="equal-card-col">
                         <div class="card">
                             <div class="card-body">
                                 <div class="d-flex flex-column align-items-center text-center">
@@ -174,85 +220,96 @@
                             </div>
                         </div>
                     </div>
-                    <div class="col-lg-8">
+                    <div class="summary-card-col">
+                        <div style="border-bottom:1px solid #e5e7eb;box-shadow:0 1px 3px rgba(0,0,0,0.1);border-radius:4px;overflow:hidden;width:100%;">
+                            <table style="width:100%;border-collapse:collapse;border-top:2px solid #34d399;">
+                                <thead style="background-color:#f9fafb;">
+                                    <tr>
+                                        <th style="padding:8px 16px;font-size:12px;color:#6b7280;text-align:center;font-weight:600;letter-spacing:.05em;text-transform:uppercase;border-right:1px solid #d1d5db;">Loan Amount</th>
+                                        <th style="padding:8px 16px;font-size:12px;color:#6b7280;text-align:center;font-weight:600;letter-spacing:.05em;text-transform:uppercase;border-right:1px solid #d1d5db;">Paid Amount</th>
+                                        <th style="padding:8px 16px;font-size:12px;color:#6b7280;text-align:center;font-weight:600;letter-spacing:.05em;text-transform:uppercase;border-right:1px solid #d1d5db;">Remain Debt</th>
+                                        <th style="padding:8px 16px;font-size:12px;color:#6b7280;text-align:center;font-weight:600;letter-spacing:.05em;text-transform:uppercase;">Length</th>
+                                    </tr>
+                                </thead>
+                                <tbody style="background-color:#fff;">
+                                    <tr style="border-top:1px solid #d1d5db;white-space:nowrap;">
+                                        <td style="padding:16px;font-size:13px;color:#111827;text-align:center;border-right:1px solid #d1d5db;"><?php echo number_format(@$customer_loan->loan_int); ?></td>
+                                        <td style="padding:16px;font-size:13px;color:#111827;text-align:center;border-right:1px solid #d1d5db;">
+                                            <?php if (@$total_deposit->total_Deposit > @$customer_loan->loan_int) {
+                                                echo number_format(@$customer_loan->loan_int);
+                                            } else {
+                                                echo number_format(@$total_deposit->total_Deposit);
+                                            } ?>
+                                        </td>
+                                        <td style="padding:16px;font-size:13px;color:#111827;text-align:center;border-right:1px solid #d1d5db;">
+                                            <?php if (@$total_deposit->total_Deposit > @$customer_loan->loan_int) {
+                                                echo '0.00';
+                                            } else {
+                                                echo number_format(@$customer_loan->loan_int - @$total_deposit->total_Deposit);
+                                            } ?>
+                                        </td>
+                                        <td style="padding:16px;font-size:13px;color:#111827;text-align:center;">
+                                            <?php
+                                            $day = @$customer_loan->day;
+                                            $session = @$customer_loan->session;
+                                            if ($day == 1) $period = 'Daily';
+                                            elseif ($day == 7) $period = 'Weekly';
+                                            elseif (in_array($day, [28,29,30,31])) $period = 'Monthly';
+                                            else $period = '';
+                                            echo htmlspecialchars($session . ' ' . $period);
+                                            ?>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="equal-card-col">
                         <div class="card">
                             <div class="card-body">
-                                <h4 class="card-title mb-4">Loan Information</h4>
-                                <table class="table table-bordered">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th scope="col"></th>
-                                           
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr>
-                                            <td>number repayment: <input type="text" readonly class="form-control"
-                                            value="<?= $repayments ?? 'No data' ?>"></td>
-                                           
-                                        </tr>
-                                        <tr>
-                                            <td>number Days repaid :  <input type="text" readonly class="form-control"
-                                            value="<?= $paid_days->lecod_count ?? 0 ?>"></td>
-                                           
-                                        </tr>
-                                       
-                                        <tr>
-                                            <td>Missed Amount:  <?php
-                                                @$total_recovery = $this->queries->get_total_loan_pend($customer_loan->loan_id);
-                                                ?>
-                                                <input type="text" readonly
-                                                    class="form-control <?= $total_recovery->total_pending != 0.00 ? 'text-danger' : '' ?>"
-                                                    value="<?= number_format($total_recovery->total_pending ?? 0.00, 2); ?>"></td>
-                                        </tr>
-                                        <tr>
-                                            <td>Total Penalty: <?php
-                                                @$total_penart = $this->queries->get_total_penart_loan($customer_loan->loan_id);
-                                                @$total_deposit_penart = $this->queries->get_total_paypenart($customer_loan->loan_id);
-                                                ?>
-                                                <input type="text" readonly class="form-control"
-                                                    style="color: <?= ($total_penart->total_penart - $total_deposit_penart->total_penart_paid) != 0.00 ? 'red' : 'black'; ?>;"
-                                                    value="<?= number_format($total_penart->total_penart - $total_deposit_penart->total_penart_paid, 2); ?>"></td>
-                                            
-                                        </tr>
-                                        <tr>
-                                            <td>Guarantors Names: <?php if (!empty($sponsors)) : ?>
-    <?php foreach ($sponsors as $sponsor) : ?>
-         
-        <input type="text" readonly class="form-control"
-        value="<?php echo $sponsor['sp_name']; ?>"> 
-    
-   
-         <input type="text" readonly class="form-control"
-        value=" <?php echo $sponsor['sp_lname']; ?>">
-   
-        <input type="text" readonly class="form-control"
-        value="<?php echo $sponsor['sp_phone_no']; ?>"> 
-       
-    <?php endforeach; ?>
-<?php else : ?>
-    <p>No Guarantors available.</p>
-<?php endif; ?></td>
+                                <?php if (!empty($sponsors)) : ?>
+                                    <?php foreach ($sponsors as $sponsor) : ?>
+                                        <div class="d-flex flex-column align-items-center text-center">
+                                            <div>
+                                                <?php if (!empty($sponsor['sp_passport'])) { ?>
+                                                    <img src="<?php echo base_url().$sponsor['sp_passport']; ?>" alt="Sponsor"
+                                                        class="rounded-circle p-2" style="width:110px;height:110px;object-fit:cover;">
+                                                <?php } else { ?>
+                                                    <img src="<?php echo base_url().'assets/img/male.jpeg'; ?>" alt="Sponsor"
+                                                        class="rounded-circle p-2" style="width:110px;height:110px;object-fit:cover;">
+                                                <?php } ?>
+                                            </div>
+                                            <div class="mt-3">
+                                                <h4><?= strtoupper(htmlspecialchars($sponsor['sp_name'].' '.$sponsor['sp_lname'])) ?></h4>
+                                                <b class="text-secondary mb-1"><?= htmlspecialchars($sponsor['sp_phone_no']) ?></b>
+                                                <p class="text-muted font-size-sm"></p>
+                                                <button class="btn btn-info">Sponsor</button>
+                                            </div>
+                                        </div>
 
-     
-                                           
-                                        </tr>
-                                        <!-- <tr>
-                                            <td>Loan Status: <input type="button" class="btn btn-info px-4" value="Not Given"></td>
-                                            
-                                        </tr>
-                                        <tr>
-                                            <td>Repayment Status:<input type="button" class="btn btn-info px-4" value="Save Changes"></td>
-               
-                                        </tr> -->
-
-                                        <!-- <tr>
-                    <td colspan="2" class="text-end">
-                        <input type="button" class="btn btn-primary px-4" value="Save Changes">
-                    </td>
-                </tr> -->
-                                    </tbody>
-                                </table>
+                                        <hr class="my-4">
+                                        <ul class="list-group list-group-flush">
+                                            <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap">
+                                                <h6 class="mb-0">Full Name</h6>
+                                                <strong><span class="text-secondary"><?= htmlspecialchars($sponsor['sp_name'].' '.$sponsor['sp_lname']) ?></span></strong>
+                                            </li>
+                                            <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap">
+                                                <h6 class="mb-0">Phone</h6>
+                                                <strong><span class="text-secondary"><?= htmlspecialchars($sponsor['sp_phone_no']) ?></span></strong>
+                                            </li>
+                                            <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap">
+                                                <h6 class="mb-0">Relationship</h6>
+                                                <strong><span class="text-secondary"><?= htmlspecialchars($sponsor['sp_relation']) ?></span></strong>
+                                            </li>
+                                            <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap">
+                                                <h6 class="mb-0">Business</h6>
+                                                <strong><span class="text-secondary"><?= htmlspecialchars($sponsor['sp_bussines_area']) ?></span></strong>
+                                            </li>
+                                        </ul>
+                                    <?php endforeach; ?>
+                                <?php else : ?>
+                                    <p>No Sponsor available.</p>
+                                <?php endif; ?>
                             </div>
                         </div>
 
