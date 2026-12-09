@@ -25,6 +25,28 @@ class Oficer extends CI_Controller {
    $defaulter =$this->queries->getOutstandingLoans($blanch_id);
    
     $sugu_wateja = $this->queries->get_depositing_sugu_blanch($blanch_id);
+    $overview = $this->queries->get_branch_customer_overview($comp_id, $blanch_id);
+    $customer_cards = (object) [
+        'total'           => count($overview),
+        'active'          => count(array_filter($overview, function ($r) { return $r->loans_active > 0; })),
+        'active_loans'    => array_sum(array_column($overview, 'loans_active')),
+        'default'         => count(array_filter($overview, function ($r) { return $r->loans_default > 0; })),
+        'completed_today' => count($this->queries->get_customers_completed_on($comp_id, date('Y-m-d'), $blanch_id)),
+    ];
+    $today_expected = $this->queries->get_today_expected_collection($comp_id, $blanch_id);
+    $today_payments = $this->queries->get_today_payments_breakdown($comp_id, $blanch_id);
+    $penalty_today = $this->queries->get_penalty_paid_today($comp_id, $blanch_id);
+    $upcoming_deadlines = $this->queries->get_upcoming_loan_deadlines($comp_id, 7, $blanch_id);
+    $upcoming_summary = (object) [
+        'customers' => count(array_unique(array_column($upcoming_deadlines, 'customer_id'))),
+        'loans'     => count($upcoming_deadlines),
+    ];
+    $finished_not_borrowed = count($this->queries->get_finished_not_reborrowed($comp_id, 14, $blanch_id));
+    $paid_ahead_rows = $this->queries->get_customers_paid_ahead($comp_id, $blanch_id);
+    $paid_ahead = (object) [
+        'customers' => count(array_unique(array_column($paid_ahead_rows, 'customer_id'))),
+        'amount'    => array_sum(array_column($paid_ahead_rows, 'advance')),
+    ];
    
     // echo "<pre>";
     //        print_r( $defaulter);
@@ -33,8 +55,93 @@ class Oficer extends CI_Controller {
 	$this->load->view('oficer/index',['manager_data'=>$manager_data , 'loan_pending' => $loan_pending, 'total_disbursed' => $total_disbursed,
 'total_withdrawal' => $total_withdrawal, 'total_disbrse' => $total_disbrse,'total_loanwithdraw' =>  $total_loanwithdraw, 'pending_total' => $pending_total,
 'leojumla' => $leojumla, 'total_active' => $total_active , 'deposit_out'=> $deposit_out,'total_deducted'=>$total_deducted,
-'total_receved' => $total_receved, 'total_pending' => $total_pending
+'total_receved' => $total_receved, 'total_pending' => $total_pending,
+'upcoming_summary' => $upcoming_summary,
+'finished_not_borrowed' => $finished_not_borrowed,
+'paid_ahead' => $paid_ahead,
+'customer_cards' => $customer_cards,
+'today_expected' => $today_expected,
+'today_payments' => $today_payments,
+'penalty_today' => $penalty_today
 ]);
+	}
+
+	// Branch customers who have paid more than their loan calendar requires so far.
+	public function customers_with_balance(){
+		$empl_id = $this->session->userdata('empl_id');
+		if (!$empl_id) {
+			return redirect('welcome/employee_login');
+		}
+		$this->load->model('queries');
+		$manager_data = $this->queries->get_manager_data($empl_id);
+		$customers = $this->queries->get_customers_paid_ahead($manager_data->comp_id, $manager_data->blanch_id);
+		$this->load->view('oficer/customers_with_balance', ['customers' => $customers]);
+	}
+
+	// Branch customers who finished a loan in the last 14 days and have not borrowed again.
+	public function finished_not_borrowed(){
+		$empl_id = $this->session->userdata('empl_id');
+		if (!$empl_id) {
+			return redirect('welcome/employee_login');
+		}
+		$this->load->model('queries');
+		$manager_data = $this->queries->get_manager_data($empl_id);
+		$customers = $this->queries->get_finished_not_reborrowed($manager_data->comp_id, 14, $manager_data->blanch_id);
+		$this->load->view('oficer/finished_not_borrowed', ['customers' => $customers]);
+	}
+
+	// Branch customers with status and loan counts. ?filter=all|active|default|completed_today
+	public function customers_overview(){
+		$empl_id = $this->session->userdata('empl_id');
+		if (!$empl_id) {
+			return redirect('welcome/employee_login');
+		}
+		$this->load->model('queries');
+		$manager_data = $this->queries->get_manager_data($empl_id);
+		$comp_id = $manager_data->comp_id;
+		$blanch_id = $manager_data->blanch_id;
+
+		$customers = $this->queries->get_branch_customer_overview($comp_id, $blanch_id);
+		$completed_ids = $this->queries->get_customers_completed_on($comp_id, date('Y-m-d'), $blanch_id);
+
+		$filter = $this->input->get('filter');
+		if (!in_array($filter, ['all', 'active', 'default', 'completed_today'], true)) {
+			$filter = 'all';
+		}
+		$counts = [
+			'all'             => count($customers),
+			'active'          => 0,
+			'default'         => 0,
+			'completed_today' => 0,
+		];
+		$rows = [];
+		foreach ($customers as $c) {
+			$c->completed_today = in_array((int) $c->customer_id, $completed_ids, true);
+			if ($c->loans_active > 0)  $counts['active']++;
+			if ($c->loans_default > 0) $counts['default']++;
+			if ($c->completed_today)   $counts['completed_today']++;
+			if ($filter === 'all'
+				|| ($filter === 'active' && $c->loans_active > 0)
+				|| ($filter === 'default' && $c->loans_default > 0)
+				|| ($filter === 'completed_today' && $c->completed_today)) {
+				$rows[] = $c;
+			}
+		}
+		$this->load->view('oficer/customers_overview', [
+			'customers' => $rows, 'counts' => $counts, 'filter' => $filter,
+		]);
+	}
+
+	// Branch customers whose loan final end date is within the next 7 days.
+	public function upcoming_deadlines(){
+		$empl_id = $this->session->userdata('empl_id');
+		if (!$empl_id) {
+			return redirect('welcome/employee_login');
+		}
+		$this->load->model('queries');
+		$manager_data = $this->queries->get_manager_data($empl_id);
+		$deadlines = $this->queries->get_upcoming_loan_deadlines($manager_data->comp_id, 7, $manager_data->blanch_id);
+		$this->load->view('oficer/upcoming_deadlines', ['deadlines' => $deadlines]);
 	}
 
   public function leo()
@@ -333,6 +440,9 @@ public function create_income_detail(){
                  $this->session->set_flashdata('massage','Tsh. '.$penart_paid .' Paid successfully');
                  $this->sendsms($phone,$massage);
                         }
+                 // Tell the subscribed managers (after the payment is saved, so it is in today's total).
+                 $this->load->helper('notify');
+                 notify_loan('penalty_paid', $loan_id, array('amount' => $penart_paid, 'inc_id' => $inc_id, 'day' => $penart_date, 'blanch_id' => $blanch_id));
                  
                  }else{ 
               $this->insert_income($comp_id,$inc_id,$blanch_id,$customer_id,$username,$penart_paid,$penart_date,$loan_id,$group_id);
@@ -744,24 +854,31 @@ return true;
 
 
      public function create_customer(){
+        // Field labels follow the current language; every error is shown on the form.
         $this->form_validation->set_rules('comp_id','company','required');
-        $this->form_validation->set_rules('blanch_id','blanch','required');
-        $this->form_validation->set_rules('f_name','First name','required');
-        $this->form_validation->set_rules('m_name','Middle name','required');
-        $this->form_validation->set_rules('l_name','Last name','required');
-        $this->form_validation->set_rules('gender','gender','required');
-        $this->form_validation->set_rules('date_birth','date_birth','required');
-        $this->form_validation->set_rules('phone_no','phone number','required');
+        $this->form_validation->set_rules('blanch_id', lang('branch_menu'), 'required');
+        $this->form_validation->set_rules('f_name', lang('first_name_menu'), 'trim|required');
+        $this->form_validation->set_rules('m_name', lang('midle_name_menu'), 'trim|required');
+        $this->form_validation->set_rules('l_name', lang('last_name_menu'), 'trim|required');
+        $this->form_validation->set_rules('gender', lang('gender_menu'), 'required');
+        $this->form_validation->set_rules('date_birth', lang('date_birth_menu'), 'required');
+        $this->form_validation->set_rules('phone_no', lang('phone_number_menu'), array(
+            'trim', 'required',
+            array('tz_phone', function ($v) { return $v === '' || tz_phone_normalize($v) !== FALSE; }),
+        ));
         $this->form_validation->set_rules('region_id','region','required');
-        $this->form_validation->set_rules('district','district','required');
-        $this->form_validation->set_rules('ward','ward','required');
-        $this->form_validation->set_rules('street','street','required');
-        $this->form_validation->set_rules('age','age','required');
+        $this->form_validation->set_rules('district', lang('district_menu'), 'trim|required');
+        $this->form_validation->set_rules('ward', lang('ward_menu'), 'trim|required');
+        $this->form_validation->set_rules('street', lang('street_menu'), 'trim|required');
+        $this->form_validation->set_rules('age', lang('year_customer_menu'), 'required');
         $this->form_validation->set_rules('reg_date','reg_date','required');
-        $this->form_validation->set_rules('empl_id','Employee','required');
-        $this->form_validation->set_error_delimiters('<div class="text-danger">','</div>');
+        $this->form_validation->set_message('required', lang('ui_field_required'));
+        $this->form_validation->set_message('tz_phone', lang('ui_phone_invalid'));
+        $this->form_validation->set_error_delimiters('<li>','</li>');
         if ($this->form_validation->run()) {
             $data = $this->input->post();
+            // The registering officer is always the logged-in officer.
+            $data['empl_id'] = $this->session->userdata('empl_id');
              $registration_fee = $data['registration_fee'];
              $f_name = $data['f_name'];
              $m_name = $data['m_name'];
@@ -778,22 +895,18 @@ return true;
              $empl_id = $data['empl_id'];
              $phone = $data['phone_no'];
              $date_reg = $data['reg_date'];
-           
-
-        if (substr($phone, 0, 1) === '0') {
-          $phone = '255' . substr($phone, 1);
-      }
+        $phone = tz_phone_normalize($phone); // stored as 255XXXXXXXXX
 
       $this->load->model('queries');
       $check = $this->queries->check_name($f_name, $m_name, $l_name,);
       if ($check == TRUE) {
           $this->session->set_flashdata('error', 'huyu mteja tayari alisajiliwa kwenye mfumo');
-          return redirect('admin/customer');
+          return redirect('oficer/customer');
 
           $phoneExists = $this->queries->check_phone($phone);
           if ($phoneExists) {
               $this->session->set_flashdata('error', 'Namba ya simu tayari ina mteja kwenye mfumo.');
-              return redirect('admin/customer');
+              return redirect('oficer/customer');
           }
              }elseif($check == FALSE){
               $date = date("Y-m-d");
@@ -804,17 +917,19 @@ return true;
                 //print_r($customer_id);
                  //exit();
              if ($customer_id > 0){
-                    $this->session->set_flashdata('massage','');
+                    $this->session->set_flashdata('massage', lang('ui_customer_registered'));
              }else{
                     $this->session->set_flashdata('error','');
                 }
-            return redirect('oficer/customer_details/'.$customer_id);
+            if ($customer_id > 0) { admin_remember_new_customer($customer_id); }
+            return redirect('oficer/customer_extra/'.$customer_id);
              }
                   //      echo "<pre>";
                   // print_r($check);
                           //exit();
              }
-             $this->customer_details();
+             // Validation failed: show the form again with all errors and the typed values.
+        return $this->customer();
         }
 
 
@@ -838,6 +953,155 @@ return true;
         }
 
 
+
+	/**
+	 * Registration step 2: nick name, place of business, identification
+	 * letter (PDF) and ID card (PDF). Then continues to the passport photo step.
+	 */
+	public function customer_extra($customer_id){
+		$customer = $this->own_branch_customer($customer_id);
+		if (!$customer) {
+			return redirect('oficer/customer');
+		}
+		$extra = $this->db->get_where('tbl_sub_customer', ['customer_id' => $customer->customer_id])->row();
+		$this->load->view('oficer/customer_extra', ['customer' => $customer, 'extra' => $extra]);
+	}
+
+	public function save_customer_extra($customer_id){
+		$customer = $this->own_branch_customer($customer_id);
+		if (!$customer) {
+			return redirect('oficer/customer');
+		}
+		$customer_id = (int) $customer->customer_id;
+		$extra = $this->db->get_where('tbl_sub_customer', ['customer_id' => $customer_id])->row();
+
+		$this->form_validation->set_rules('nick_name', lang('ui_nick_name'), 'required|trim|max_length[150]');
+		$this->form_validation->set_rules('business_place', lang('ui_business_place'), 'required|trim|max_length[255]');
+		$this->form_validation->set_error_delimiters('<div class="text-danger">', '</div>');
+		$text_ok = $this->form_validation->run();
+
+		// Every valid PDF is stored right away (even if something else on the
+		// form is wrong) so the officer never has to pick it again.
+		if (!$extra) {
+			$this->db->insert('tbl_sub_customer', ['customer_id' => $customer_id]);
+			$extra = $this->db->get_where('tbl_sub_customer', ['customer_id' => $customer_id])->row();
+		}
+		$errors = [];
+		foreach (['id_letter_file' => 'ui_id_letter', 'id_card_file' => 'ui_id_card'] as $field => $label) {
+			if (empty($_FILES[$field]['name'])) {
+				if (empty($extra->$field)) {
+					$errors[] = sprintf(lang('ui_file_required'), lang($label));
+				}
+				continue;
+			}
+			$saved = $this->upload_customer_pdf($field, $customer_id);
+			if (!$saved['ok']) {
+				$errors[] = lang($label) . ': ' . $saved['error'];
+				continue;
+			}
+			$old = (string) $extra->$field;
+			$this->db->where('customer_id', $customer_id)->update('tbl_sub_customer', [$field => $saved['path']]);
+			if ($old !== '' && strpos($old, 'assets/upload/customer_docs/') === 0 && strpos($old, '..') === false) {
+				@unlink(FCPATH . $old);
+			}
+			$extra->$field = $saved['path'];
+		}
+
+		if (!$text_ok || $errors) {
+			return $this->load->view('oficer/customer_extra', [
+				'customer' => $customer, 'extra' => $extra, 'upload_errors' => $errors,
+			]);
+		}
+
+		$this->db->where('customer_id', $customer_id)->update('tbl_sub_customer', [
+			'nick_name'      => $this->input->post('nick_name', true),
+			'business_place' => $this->input->post('business_place', true),
+		]);
+		return redirect('oficer/customer_details/' . $customer_id);
+	}
+
+	/**
+	 * Save the customer's passport photo (camera capture or chosen file, cropped
+	 * in the browser). Accepts a base64 data URL in POST 'image'. The image is
+	 * decoded, validated and re-encoded as JPEG so only real image data is stored.
+	 * Responds with JSON {ok, url|error}.
+	 */
+	public function save_customer_photo($customer_id){
+		$this->output->set_content_type('application/json');
+		$fail = function ($msg, $code = 400) {
+			$this->output->set_status_header($code)->set_output(json_encode(['ok' => false, 'error' => $msg]));
+		};
+		if (!$this->session->userdata('empl_id')) {
+			return $fail('Not logged in', 401);
+		}
+		$customer = $this->own_branch_customer($customer_id);
+		if (!$customer) {
+			return $fail('Customer not found', 404);
+		}
+		$data_url = (string) $this->input->post('image');
+		if (!preg_match('#^data:image/(png|jpe?g|webp);base64,#', $data_url, $m)) {
+			return $fail(lang('ui_photo_invalid'));
+		}
+		$raw = base64_decode(substr($data_url, strpos($data_url, ',') + 1), true);
+		if ($raw === false || strlen($raw) > 8 * 1024 * 1024 || !@getimagesizefromstring($raw)) {
+			return $fail(lang('ui_photo_invalid'));
+		}
+		$img = @imagecreatefromstring($raw);
+		if (!$img) {
+			return $fail(lang('ui_photo_invalid'));
+		}
+		// Normalise to a square JPEG of at most 600px.
+		$w = imagesx($img); $h = imagesy($img); $side = min($w, $h); $size = min(600, $side);
+		$out = imagecreatetruecolor($size, $size);
+		imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
+		imagecopyresampled($out, $img, 0, 0, (int) (($w - $side) / 2), (int) (($h - $side) / 2), $size, $size, $side, $side);
+
+		$dir = 'assets/upload/';
+		$file = $dir . 'passport_' . (int) $customer->customer_id . '_' . bin2hex(random_bytes(6)) . '.jpg';
+		$saved = imagejpeg($out, FCPATH . $file, 88);
+		imagedestroy($img); imagedestroy($out);
+		if (!$saved) {
+			return $fail(lang('ui_photo_save_failed'), 500);
+		}
+		$this->update_customer_profile($file, (int) $customer->customer_id);
+		$this->output->set_output(json_encode(['ok' => true, 'url' => base_url($file)]));
+	}
+
+	// Customer row if it belongs to the logged-in officer's branch, else null.
+	private function own_branch_customer($customer_id){
+		$empl_id = $this->session->userdata('empl_id');
+		if (!$empl_id) {
+			redirect('welcome/employee_login');
+			exit;
+		}
+		$this->load->model('queries');
+		$manager = $this->queries->get_manager_data($empl_id);
+		return $this->db->get_where('tbl_customer', [
+			'customer_id' => (int) $customer_id,
+			'comp_id'     => $manager->comp_id,
+			'blanch_id'   => $manager->blanch_id,
+		])->row();
+	}
+
+	// Store one uploaded PDF under assets/upload/customer_docs/. Returns ['ok', 'path'|'error'].
+	private function upload_customer_pdf($field, $customer_id){
+		$dir = 'assets/upload/customer_docs/';
+		if (!is_dir(FCPATH . $dir)) {
+			@mkdir(FCPATH . $dir, 0775, true);
+		}
+		$this->load->library('upload');
+		$this->upload->initialize([
+			'upload_path'   => FCPATH . $dir,
+			'allowed_types' => 'pdf',
+			'max_size'      => 5120,          // KB
+			'file_name'     => $field . '_' . $customer_id . '_' . bin2hex(random_bytes(6)),
+			'file_ext_tolower' => true,
+		]);
+		if (!$this->upload->do_upload($field)) {
+			return ['ok' => false, 'error' => strip_tags($this->upload->display_errors('', ''))];
+		}
+		return ['ok' => true, 'path' => $dir . $this->upload->data('file_name')];
+	}
 
 		public function customer_details($customer_id){
 			$this->load->model('queries');
@@ -1079,11 +1343,8 @@ $sponsers_data = $this->queries->get_sponserCustomer($customer_id);
 $region = $this->queries->get_region();
 
 $data_loan_desc = $this->queries->get_loan_desc_loan($customer_id);
-//   echo "<pre>";
-// print_r($customer);
-//  echo "</pre>";
-//    exit();
-$this->load->view('oficer/search_customer',['customer'=>$customer,'sponser'=>$sponser,'sponsers_data'=>$sponsers_data,'region'=>$region,'data_loan_desc'=>$data_loan_desc]);
+$active_loan = $customer ? $this->unfinished_loan($customer->customer_id) : null;
+$this->load->view('oficer/search_customer',['customer'=>$customer,'sponser'=>$sponser,'sponsers_data'=>$sponsers_data,'region'=>$region,'data_loan_desc'=>$data_loan_desc,'active_loan'=>$active_loan]);
 }
 
 
@@ -1130,6 +1391,9 @@ public function modify_sponser($sp_id,$customer_id){
 
 
     public function edit_viewSponser($customer_id){
+    	if (!$this->company_customer($customer_id)) {
+    		show_404();
+    	}
     	$this->load->model('queries');
     	$blanch_id = $this->session->userdata('blanch_id');
 		$empl_id = $this->session->userdata('empl_id');
@@ -1147,64 +1411,239 @@ public function modify_sponser($sp_id,$customer_id){
         //   echo "<pre>";
         // print_r($customer);
         //        exit();
-        $this->load->view('oficer/sponser_view',['sponser'=>$sponser,'sponsers_data'=>$sponsers_data,'customer'=>$customer,'region'=>$region,'data_loan_desc'=>$data_loan_desc]);
+        $active_loan = $this->unfinished_loan($customer_id);
+        $this->load->view('oficer/sponser_view',['sponser'=>$sponser,'sponsers_data'=>$sponsers_data,'customer'=>$customer,'region'=>$region,'data_loan_desc'=>$data_loan_desc,'active_loan'=>$active_loan]);
 
     }
 
 
+    // The customer's loan that is still being repaid (disbursed / being paid /
+    // overdue), with how much is paid and still owed; null when nothing is owed.
+    private function unfinished_loan($customer_id){
+      $loan = $this->db->query(
+        "SELECT l.loan_id, l.loan_status, l.loan_int, l.how_loan,
+                COALESCE((SELECT SUM(d.depost) FROM tbl_depost d WHERE d.loan_id = l.loan_id), 0) AS paid
+           FROM tbl_loans l
+          WHERE l.customer_id = ? AND l.loan_status IN ('disbarsed', 'withdrawal', 'out')
+          ORDER BY l.loan_id DESC LIMIT 1",
+        array((int) $customer_id)
+      )->row();
+      if ($loan) {
+        $loan->remain = max(0, (float) $loan->loan_int - (float) $loan->paid);
+      }
+      return $loan;
+    }
+
+    // Stop any guarantor / new-loan action while the customer still owes.
+    private function block_if_owing($customer_id){
+      if ($this->unfinished_loan($customer_id)) {
+        $this->session->set_flashdata('error', lang('ui_owing_blocked'));
+        redirect('oficer/edit_viewSponser/'.(int) $customer_id);
+        exit;
+      }
+    }
+
+    // Delete files of an unfinished guarantor registration kept in the session.
+    private function discard_sponser_draft(){
+      $draft = $this->session->userdata('sp_draft');
+      if (is_array($draft)) {
+        foreach (array('sp_passport', 'sp_id_card', 'sp_id_letter') as $field) {
+          $file = isset($draft[$field]) ? (string) $draft[$field] : '';
+          if ($file !== '' && strpos($file, '..') === false
+              && (strpos($file, 'assets/upload/sponser/') === 0 || strpos($file, 'assets/upload/customer_docs/') === 0)) {
+            @unlink(FCPATH.$file);
+          }
+        }
+      }
+      $this->session->unset_userdata('sp_draft');
+    }
+
+    // Customer row for the logged-in officer's company, or null.
+    private function company_customer($customer_id){
+      $empl_id = $this->session->userdata('empl_id');
+      if (!$empl_id) {
+        redirect('welcome/employee_login');
+        exit;
+      }
+      $this->load->model('queries');
+      $manager = $this->queries->get_manager_data($empl_id);
+      return $this->db->get_where('tbl_customer', array(
+        'customer_id' => (int) $customer_id,
+        'comp_id'     => $manager->comp_id,
+      ))->row();
+    }
+
+    // Register the customer's guarantor. A customer has one guarantor; if the
+    // one from the previous loan will not guarantee the new loan, the officer
+    // removes them with delete_sponser() and registers the new one here.
     public function create_sponser($customer_id){
-            //Prepare array of user data
-            $data = array(
-            'sp_name'=> $this->input->post('sp_name'),
-            'sp_mname'=> $this->input->post('sp_mname'),
-            'customer_id'=> $customer_id,
-            'comp_id'=> $this->input->post('comp_id'),
-            'sp_lname'=> $this->input->post('sp_lname'),
-            'sp_phone_no'=> $this->input->post('sp_phone_no'),
-            'sp_relation'=> $this->input->post('sp_relation'),
-            'created_at'    => date('Y-m-d H:i:s'),
-            );
-            //   echo "<pre>";
-            // print_r($data);
-            //  echo "</pre>";
-            //   exit();
-
-       $this->load->model('queries');
-
-      $passport = $this->upload_sponser_passport();
-       if ($passport === false) {
-        return redirect("oficer/edit_viewSponser/".$customer_id);
-       }
-
-       if (!empty($passport)) {
-        $data['sp_passport'] = $passport;
-       }
-
-       $existing_sponser = $this->queries->get_sponser($customer_id);
-
-       if ($existing_sponser) {
-      // Keep existing created_at; only update guarantor details.
-      unset($data['created_at']);
-      unset($data['customer_id']);
-      $result = $this->queries->update_sponser($existing_sponser->sp_id, $data);
-      if($result){
-	            $this->session->set_flashdata('massage','Only one guarantor is allowed. Existing guarantor updated successfully');
-         }else{
-        $this->session->set_flashdata('error','Data failed!!');
+      $customer = $this->company_customer($customer_id);
+      if (!$customer) {
+        $this->session->set_flashdata('error', lang('ui_sp_not_found'));
+        return redirect('oficer/loan_application');
       }
-       } else {
-      $result = $this->queries->insert_sponser_info($data);
-      //Storing insertion status message.
-      if($result){
-	            $this->session->set_flashdata('massage','Guarantors information Saved successfully');
-         }else{
-        $this->session->set_flashdata('error','Data failed!!');
+      $back = 'oficer/edit_viewSponser/'.$customer->customer_id;
+      $this->block_if_owing($customer->customer_id);
+
+      $text = array(
+        'sp_name'          => trim((string) $this->input->post('sp_name')),
+        'sp_mname'         => trim((string) $this->input->post('sp_mname')),
+        'sp_lname'         => trim((string) $this->input->post('sp_lname')),
+        'sp_nickname'      => trim((string) $this->input->post('sp_nickname')),
+        'sp_phone_no'      => trim((string) $this->input->post('sp_phone_no')),
+        'sp_relation'      => trim((string) $this->input->post('sp_relation')),
+        'sp_bussines_area' => trim((string) $this->input->post('sp_bussines_area')),
+      );
+      // Keep what the officer typed if we have to send them back.
+      $this->session->set_flashdata('sp_old', $text);
+
+      // Only one guarantor per customer (unique key on tbl_sponser.customer_id):
+      // the old one must be deleted before a new one is registered.
+      if ($this->db->where('customer_id', $customer->customer_id)->count_all_results('tbl_sponser') > 0) {
+        $this->session->set_flashdata('error', lang('ui_sp_exists'));
+        return redirect($back);
       }
-       }
-        return redirect("oficer/loan_applicationForm/".$customer_id);        
+
+      // Check every field and report all problems at once (field => message).
+      $errors = array();
+      $labels = array(
+        'sp_name'          => lang('ui_sp_first_name'),
+        'sp_mname'         => lang('ui_sp_middle_name'),
+        'sp_lname'         => lang('ui_sp_last_name'),
+        'sp_phone_no'      => lang('ui_sp_phone'),
+        'sp_relation'      => lang('ui_sp_relation'),
+        'sp_bussines_area' => lang('ui_sp_business'),
+      );
+      foreach ($labels as $field => $label) {
+        if ($text[$field] === '') {
+          $errors[$field] = str_replace('{field}', $label, lang('ui_field_required'));
+        }
+      }
+      if (!isset($errors['sp_phone_no'])) {
+        $phone = tz_phone_normalize($text['sp_phone_no']);
+        if ($phone === FALSE) {
+          $errors['sp_phone_no'] = lang('ui_phone_invalid');
+        } else {
+          $text['sp_phone_no'] = $phone; // stored as 255XXXXXXXXX
+        }
+      }
+      // Files that were valid on an earlier, rejected submit are kept in a
+      // session draft so the officer does not have to take the photo or pick
+      // the PDFs again. A draft belongs to one customer.
+      $draft = $this->session->userdata('sp_draft');
+      if (!is_array($draft) || (int) $draft['customer_id'] !== (int) $customer->customer_id) {
+        $this->discard_sponser_draft();
+        $draft = array('customer_id' => (int) $customer->customer_id, 'sp_passport' => null, 'sp_id_card' => null, 'sp_id_letter' => null);
+      }
+      $keep = function ($field, $path) use (&$draft) {
+        if (!empty($draft[$field]) && $draft[$field] !== $path) {
+          @unlink(FCPATH.$draft[$field]);
+        }
+        $draft[$field] = $path;
+      };
+
+      foreach (array('sp_id_letter', 'sp_id_card') as $field) { // both optional
+        $name = isset($_FILES[$field]['name']) ? (string) $_FILES[$field]['name'] : '';
+        if ($name === '') {
+          continue;
+        }
+        $label = lang($field === 'sp_id_card' ? 'ui_sp_id_card' : 'ui_sp_id_letter');
+        if (strtolower(pathinfo($name, PATHINFO_EXTENSION)) !== 'pdf') {
+          $errors[$field] = str_replace('{field}', $label, lang('ui_pdf_only'));
+          continue;
+        }
+        $up = $this->upload_customer_pdf($field, 'sp'.$customer->customer_id);
+        if ($up['ok']) {
+          $keep($field, $up['path']);
+        } else {
+          $errors[$field] = $label.': '.$up['error'];
+        }
+      }
+
+      $cropped = (string) $this->input->post('sp_passport_cropped');
+      if ($cropped !== '' || !empty($_FILES['sp_passport']['name'])) {
+        $passport = $this->upload_sponser_passport(); // validates the image
+        if ($passport === false || $passport === '') {
+          $this->session->unset_userdata('error'); // shown per field instead
+          $errors['sp_passport'] = $this->sp_upload_error !== '' ? $this->sp_upload_error : lang('ui_photo_invalid');
+        } else {
+          $keep('sp_passport', $passport);
+        }
+      } elseif (empty($draft['sp_passport'])) {
+        $errors['sp_passport'] = lang('ui_sp_photo_required');
+      }
+
+      $this->session->set_userdata('sp_draft', $draft);
+
+      if ($errors) {
+        $this->session->set_flashdata('sp_old', $text);
+        $this->session->set_flashdata('sp_errors', $errors);
+        return redirect($back);
+      }
+
+      $data = $text;
+      $data['sp_nickname'] = $text['sp_nickname'] !== '' ? $text['sp_nickname'] : null;
+      $data['customer_id'] = $customer->customer_id;
+      $data['comp_id'] = $customer->comp_id;
+      $data['sp_passport'] = $draft['sp_passport'];
+      $data['sp_id_card'] = $draft['sp_id_card'];
+      $data['sp_id_letter'] = $draft['sp_id_letter'];
+      $data['created_at'] = date('Y-m-d H:i:s');
+
+      // Report DB errors here (instead of CI's error page) so uploads are cleaned up.
+      $debug = $this->db->db_debug;
+      $this->db->db_debug = false;
+      $ok = $this->db->insert('tbl_sponser', $data);
+      $this->db->db_debug = $debug;
+      if (!$ok) {
+        // Draft files stay so the officer can simply try again.
+        $this->session->set_flashdata('sp_old', $text);
+        $this->session->set_flashdata('error', lang('ui_sp_save_failed'));
+        return redirect($back);
+      }
+
+      // The draft files now belong to the saved guarantor.
+      $this->session->unset_userdata('sp_draft');
+      $this->session->unset_userdata('sp_old');
+      $this->session->set_flashdata('massage', lang('ui_sp_saved'));
+      // Next step: the loan application form for this customer.
+      return redirect('oficer/loan_applicationForm/'.$customer->customer_id);
     }
+
+    // Remove a guarantor (e.g. one from a previous loan who will not
+    // guarantee the new loan). POST only.
+    public function delete_sponser($sp_id){
+      if ($this->input->method() !== 'post') {
+        show_404();
+      }
+      $sponser = $this->db->get_where('tbl_sponser', array('sp_id' => (int) $sp_id))->row();
+      $customer = $sponser ? $this->company_customer($sponser->customer_id) : null;
+      if (!$sponser || !$customer) {
+        $this->session->set_flashdata('error', lang('ui_sp_not_found'));
+        return redirect('oficer/loan_application');
+      }
+      $this->block_if_owing($customer->customer_id);
+
+      if ($this->db->delete('tbl_sponser', array('sp_id' => $sponser->sp_id))) {
+        foreach (array($sponser->sp_passport, $sponser->sp_id_letter, $sponser->sp_id_card) as $file) {
+          $file = (string) $file;
+          if ($file !== '' && strpos($file, '..') === false
+              && (strpos($file, 'assets/upload/sponser/') === 0 || strpos($file, 'assets/upload/customer_docs/') === 0)) {
+            @unlink(FCPATH.$file);
+          }
+        }
+        $this->session->set_flashdata('massage', lang('ui_sp_deleted'));
+      } else {
+        $this->session->set_flashdata('error', lang('ui_sp_delete_failed'));
+      }
+      return redirect('oficer/edit_viewSponser/'.$customer->customer_id);
+    }
+
+    // Reason the last upload_sponser_passport() call failed (shown to the officer).
+    private $sp_upload_error = '';
 
     private function upload_sponser_passport(){
+      $this->sp_upload_error = '';
       $cropped = $this->input->post('sp_passport_cropped');
       if (!empty($cropped)) {
         $upload_path = 'assets/upload/sponser/';
@@ -1216,15 +1655,21 @@ public function modify_sponser($sp_id,$customer_id){
           $cropped = explode('base64,', $cropped, 2)[1];
         }
 
-        $decoded = base64_decode($cropped);
-        if ($decoded === false) {
+        $decoded = base64_decode($cropped, true);
+        if ($decoded === false || @getimagesizefromstring($decoded) === false) {
+          $this->sp_upload_error = lang('ui_photo_invalid');
           $this->session->set_flashdata('error', 'Invalid cropped passport image data');
           return false;
         }
 
-        $filename = uniqid().'.png';
+        $info = getimagesizefromstring($decoded);
+        $ext = $info['mime'] === 'image/jpeg' ? 'jpg' : ($info['mime'] === 'image/gif' ? 'gif' : 'png');
+        $filename = uniqid().'.'.$ext;
         $filepath = $upload_path.$filename;
-        if (file_put_contents($filepath, $decoded) === false) {
+        if (@file_put_contents($filepath, $decoded) === false) {
+          // Usually: the web server cannot write to assets/upload/sponser/.
+          log_message('error', 'Cannot write sponsor photo to '.$filepath);
+          $this->sp_upload_error = lang('ui_photo_store_failed');
           $this->session->set_flashdata('error', 'Failed to save sponsor passport image');
           return false;
         }
@@ -1255,7 +1700,8 @@ public function modify_sponser($sp_id,$customer_id){
         return $upload_path.$uploadData['file_name'];
       }
 
-      $this->session->set_flashdata('error', strip_tags($this->upload->display_errors()));
+      $this->sp_upload_error = strip_tags($this->upload->display_errors());
+      $this->session->set_flashdata('error', $this->sp_upload_error);
       return false;
     }
 
@@ -1320,6 +1766,7 @@ public function modify_sponser($sp_id,$customer_id){
 
 
     public function loan_applicationForm($customer_id){
+    	$this->block_if_owing($customer_id);
     	$this->load->model('queries');
     	$blanch_id = $this->session->userdata('blanch_id');
 		$empl_id = $this->session->userdata('empl_id');
@@ -1353,7 +1800,96 @@ public function modify_sponser($sp_id,$customer_id){
 
 
 
+    /**
+     * Interest and repayment for a loan, using the same formulas the system
+     * applies when the loan is approved/disbursed (see the FLAT RATE / SIMPLE /
+     * REDUCING blocks further down). Returns interest, total and the amount per
+     * repayment (restration).
+     */
+    private function loan_terms($interest_pct, $amount, $day, $session, $rate){
+      $interest_pct = (float) $interest_pct;
+      $amount = (float) $amount;
+      $end_date = (int) $day * (int) $session;
+      $interest = 0; $total = $amount; $per = 0;
+      if ($rate === 'FLAT RATE') {
+        $months = floor($end_date / 30);
+        $interest = $interest_pct / 100 * $amount * $months;
+        $total = $amount + $interest;
+        $per = $total / max(1, (int) $session);
+      } elseif ($rate === 'SIMPLE') {
+        $interest = $interest_pct / 100 * $amount;
+        $total = $amount + $interest;
+        $per = $total / max(1, (int) $session);
+      } elseif ($rate === 'REDUCING') {
+        $d = cal_days_in_month(CAL_GREGORIAN, (int) date('m'), (int) date('Y'));
+        $months = $end_date / $d;
+        $i = $interest_pct / 1200;
+        if ($i > 0 && $months > 0) {
+          $per = $i * -$amount * pow(1 + $i, $months) / (1 - pow(1 + $i, $months));
+          $total = $per * $months;
+        } else {
+          $per = $months > 0 ? $amount / $months : $amount;
+          $total = $amount;
+        }
+        $interest = $total - $amount;
+      }
+      return array('interest' => $interest, 'total' => $total, 'per' => $per, 'days' => $end_date);
+    }
+
+    // JSON preview of interest / repayment for the loan application form,
+    // shown in a confirmation modal before the form is submitted.
+    public function loan_preview(){
+      $this->output->set_content_type('application/json');
+      $empl_id = $this->session->userdata('empl_id');
+      if (!$empl_id || $this->input->method() !== 'post') {
+        return $this->output->set_status_header(403)->set_output(json_encode(array('ok' => false)));
+      }
+      $this->load->model('queries');
+      $manager = $this->queries->get_manager_data($empl_id);
+      $category = $this->db->get_where('tbl_loan_category', array(
+        'category_id' => (int) $this->input->post('category_id'),
+        'comp_id'     => $manager->comp_id,
+      ))->row();
+      $amount  = (float) preg_replace('/[^0-9.]/', '', (string) $this->input->post('how_loan'));
+      $day     = (int) $this->input->post('day');
+      $session = (int) $this->input->post('session');
+      $rate    = (string) $this->input->post('rate');
+
+      $errors = array();
+      if (!$category) { $errors[] = lang('ui_lp_err_category'); }
+      if ($amount <= 0) { $errors[] = lang('ui_lp_err_amount'); }
+      if ($day <= 0) { $errors[] = lang('ui_lp_err_duration'); }
+      if ($session <= 0) { $errors[] = lang('ui_lp_err_session'); }
+      if (!in_array($rate, array('FLAT RATE', 'SIMPLE', 'REDUCING'), true)) { $errors[] = lang('ui_lp_err_rate'); }
+      if ($category && $amount > 0) {
+        // Same limits create_loanapplication enforces.
+        if ($amount < (float) $category->loan_price) {
+          $errors[] = sprintf(lang('ui_lp_err_min'), number_format((float) $category->loan_price));
+        } elseif ($amount > (float) $category->loan_perday) {
+          $errors[] = sprintf(lang('ui_lp_err_max'), number_format((float) $category->loan_perday));
+        }
+      }
+      if ($errors) {
+        return $this->output->set_output(json_encode(array('ok' => false, 'errors' => $errors)));
+      }
+
+      $t = $this->loan_terms($category->interest_formular, $amount, $day, $session, $rate);
+      return $this->output->set_output(json_encode(array(
+        'ok'        => true,
+        'product'   => trim($category->loan_name),
+        'rate_pct'  => (float) $category->interest_formular,
+        'formula'   => $rate,
+        'amount'    => round($amount),
+        'interest'  => round($t['interest']),
+        'total'     => round($t['total']),
+        'per'       => round($t['per']),
+        'sessions'  => $session,
+        'days'      => $t['days'],
+      )));
+    }
+
     public function create_loanapplication($customer_id){
+    	$this->block_if_owing($customer_id);
     	$this->load->helper('string');
         $this->form_validation->set_rules('comp_id','Company','required');
         $this->form_validation->set_rules('blanch_id','Blanch','required');
@@ -1367,6 +1903,10 @@ public function modify_sponser($sp_id,$customer_id){
         $this->form_validation->set_rules('reason','reason','required');
         if ($this->form_validation->run()) {
         	  $data = $this->input->post();
+        	  // Amount is typed with thousand separators (100,000): keep digits only.
+        	  $data['how_loan'] = preg_replace('/[^0-9.]/', '', (string) $data['how_loan']);
+        	  // The loan officer is always the logged-in officer.
+        	  $data['empl_id'] = $this->session->userdata('empl_id');
         	  // print_r($data);
         	  //           exit();
         	  $data['loan_code'] = random_string('numeric',4);
@@ -1392,7 +1932,7 @@ public function modify_sponser($sp_id,$customer_id){
         	  }else{
         	  $loan_id =  $this->queries->insert_loan($data);
                $this->insert_loan_attachment($loan_id);
-               $this->session->set_flashdata('massage','');	
+               $this->session->set_flashdata('massage', lang('ui_loan_created'));	
         	  }
         	  return redirect('oficer/collelateral_session/'.$loan_id);
            }
@@ -1406,126 +1946,101 @@ public function modify_sponser($sp_id,$customer_id){
 
 
     	public function collelateral_session($loan_id){
+    		if (!$this->company_loan($loan_id)) {
+    			show_404();
+    		}
     		$this->load->model('queries');
             $loan_attach = $this->queries->get_loanAttach($loan_id);
             $collateral = $this->queries->get_colateral_data($loan_id);
               //   echo "<pre>";
               // print_r($loan_attach);
               //      exit();
-    		$this->load->view('oficer/collelateral',['loan_attach'=>$loan_attach,'collateral'=>$collateral]);
+    		$this->load->view('oficer/collelateral',['loan_attach'=>$loan_attach,'collateral'=>$collateral,'col_options'=>$this->collateral_options()]);
     	}
 
 
-    	public function create_colateral($loan_id){
-            if(!empty($_FILES['file_name']['name'])){
-                $config['upload_path'] = 'assets/img/';
-                $config['allowed_types'] = 'jpg|jpeg|png|gif|pdf';
-                $config['file_name'] = $_FILES['file_name']['name'];
-                $config['max_size']      = '8192'; 
-                $config['remove_spaces']=TRUE;  //it will remove all spaces
-                $config['encrypt_name']=TRUE;   //it wil encrypte the original file name
-                    //die($config);
-                //Load upload library and initialize configuration
-                $this->load->library('upload',$config);
-                $this->upload->initialize($config);
-                
-                if($this->upload->do_upload('file_name')){
-                    $uploadData = $this->upload->data();
-                    $file_name = $uploadData['file_name'];
-                }else{
-                    $file_name = '';
-                }
-            }else{
-                $file_name = '';
-            }
-            
-            //Prepare array of user data
-            $data = array(
-            'description' =>$this->input->post('description'),
-            'loan_id' =>$this->input->post('loan_id'),
-            'co_condition' =>$this->input->post('co_condition'),
-            'value' =>$this->input->post('value'),
-            'file_name' => $file_name,
-            );
-            //   echo "<pre>";
-            // print_r($data);
-            //  echo "</pre>";
-            //   exit();
-           $this->load->model('queries'); 
-            //Storing insertion status message.
-            if($data){
-                $this->queries->insert($data);
-                $this->session->set_flashdata('massage','Colateral Uploaded  Successfully');
-               }else{
-                $this->session->set_flashdata('error','Data failed!!');
-            }
-            return redirect('oficer/collelateral_session/'.$loan_id);
-
+    // Choices for the collateral form (value => language key).
+    private function collateral_options(){
+      return array(
+        'condition' => array('new' => 'ui_col_cond_new', 'used' => 'ui_col_cond_used', 'damaged' => 'ui_col_cond_damaged'),
+        'type' => array(
+          'household' => 'ui_col_type_household', 'electronics' => 'ui_col_type_electronics',
+          'vehicle' => 'ui_col_type_vehicle', 'livestock' => 'ui_col_type_livestock',
+          'property' => 'ui_col_type_property', 'stock' => 'ui_col_type_stock', 'other' => 'ui_col_type_other',
+        ),
+        'submitted' => array('yes' => 'ui_yes', 'no' => 'ui_no'),
+      );
     }
 
+    // Loan row for the logged-in officer's company, or null.
+    private function company_loan($loan_id){
+      $empl_id = $this->session->userdata('empl_id');
+      if (!$empl_id) {
+        redirect('welcome/employee_login');
+        exit;
+      }
+      $this->load->model('queries');
+      $manager = $this->queries->get_manager_data($empl_id);
+      return $this->db->get_where('tbl_loans', array('loan_id' => (int) $loan_id, 'comp_id' => $manager->comp_id))->row();
+    }
 
-    public function modify_loanapplication($customer_id,$loan_id){
-    	$this->load->helper('string');
-        $this->form_validation->set_rules('comp_id','Company','required');
-        $this->form_validation->set_rules('blanch_id','Blanch','required');
-        $this->form_validation->set_rules('customer_id','Customer','required');
-        $this->form_validation->set_rules('category_id','category','required');
-        $this->form_validation->set_rules('empl_id','Employee','required');
-        $this->form_validation->set_rules('how_loan','How loan','required');
-        $this->form_validation->set_rules('day','day','required');
-        $this->form_validation->set_rules('session','session','required');
-        $this->form_validation->set_rules('rate','rate','required');
-        $this->form_validation->set_rules('loan_status','loan status','required');
-        $this->form_validation->set_rules('fee_status','status','required');
-        $this->form_validation->set_rules('reason','reason','required');
-        $this->form_validation->set_error_delimiters('<div class="text-danger">','</div>');
-        if ($this->form_validation->run()) {
-        	  $data = $this->input->post();
+    // Read + check the collateral form; returns [data, errors(field => message)].
+    private function collateral_input(){
+      $opt = $this->collateral_options();
+      $in = array(
+        'description'  => trim((string) $this->input->post('description')),
+        'co_condition' => (string) $this->input->post('co_condition'),
+        'co_type'      => (string) $this->input->post('co_type'),
+        'co_submitted' => (string) $this->input->post('co_submitted'),
+        'value'        => preg_replace('/[^0-9]/', '', (string) $this->input->post('value')), // "1,200,000" -> 1200000
+      );
+      $errors = array();
+      $req = function ($label) { return str_replace('{field}', $label, lang('ui_field_required')); };
+      if ($in['description'] === '') { $errors['description'] = $req(lang('ui_col_name')); }
+      if (!isset($opt['condition'][$in['co_condition']])) { $errors['co_condition'] = $req(lang('ui_col_condition')); }
+      if (!isset($opt['type'][$in['co_type']])) { $errors['co_type'] = $req(lang('ui_col_type')); }
+      if (!isset($opt['submitted'][$in['co_submitted']])) { $errors['co_submitted'] = lang('ui_col_submitted_req'); }
+      if ($in['value'] === '' || (int) $in['value'] <= 0) { $errors['value'] = $req(lang('ui_col_value')); }
+      return array($in, $errors);
+    }
 
-        	  // print_r($data);
-        	  //    exit();
-        	  
-        	  //$data['loan_code'] = redit_viewSponserandom_string('numeric',14);
-        	  
-        	  $this->load->model('queries');
-        	   $category_id = $data['category_id'];
-        	   $how_loan = $data['how_loan'];
-        	   $cat = $this->queries->get_loancategoryData($category_id);
-        	   $loan_price = $cat->loan_price;
-        	   $loan_perday = $cat->loan_perday;
-        	   $zaidi = $loan_perday;
-        	      // print_r($zaidi);
-        	      //       exit();
-        	   $input = $how_loan;
-        	   $output = $loan_price;
-                
-                if ($input < $output) {
-                $this->session->set_flashdata('mass','Amount of Loan Is Less');
-                return redirect('admin/loan_applicationForm/'.$customer_id);
-                }elseif($input > $zaidi){
-                	$this->session->set_flashdata('mass','Amount of Loan Is Greater');
-                    return redirect('admin/loan_applicationForm/'.$customer_id);
-        	  }else{
-        	  $this->queries->upadete_loan($data,$loan_id);
-               $this->session->set_flashdata('massage','Loan Application Upated successfully');	
-        	  }
-        	  return redirect('oficer/loan_applicationForm/'.$customer_id);
-           }
-    		 
-          $this->loan_applicationForm();
-    	}
+    	public function create_colateral($loan_id){
+            $loan = $this->company_loan($loan_id);
+            if (!$loan) {
+                show_404();
+            }
+            list($data, $errors) = $this->collateral_input();
+            if ($errors) {
+                // Show every problem and keep what was typed.
+                $this->session->set_flashdata('col_old', $data);
+                $this->session->set_flashdata('col_errors', $errors);
+                return redirect('oficer/collelateral_session/'.$loan->loan_id);
+            }
+            $data['loan_id'] = $loan->loan_id;
+            $data['value'] = (int) $data['value'];
+            $data['file_name'] = '';
+            $this->load->model('queries');
+            if ($this->queries->insert($data)) {
+                $this->session->set_flashdata('massage', lang('ui_col_saved'));
+            } else {
+                $this->session->set_flashdata('error', lang('ui_col_save_failed'));
+            }
+            return redirect('oficer/collelateral_session/'.$loan->loan_id);
+    }
 
 
     	public function modify_colateral($loan_id,$col_id){
             
-            //Prepare array of user data
-            $data = array(
-            'description' =>$this->input->post('description'),
-            //'loan_id' =>$this->input->post('loan_id'),
-            'co_condition' =>$this->input->post('co_condition'),
-            'value' =>$this->input->post('value'),
-            //'file_name' => $file_name,
-            );
+            if (!$this->company_loan($loan_id)
+                || !$this->db->get_where('tbl_collelateral', array('col_id' => (int) $col_id, 'loan_id' => (int) $loan_id))->row()) {
+                show_404();
+            }
+            list($data, $errors) = $this->collateral_input();
+            if ($errors) {
+                $this->session->set_flashdata('error', implode('<br>', array_map('html_escape', $errors)));
+                return redirect('oficer/collelateral_session/'.(int) $loan_id);
+            }
+            $data['value'] = (int) $data['value'];
             //   echo "<pre>";
             // print_r($data);
             //  echo "</pre>";
@@ -1554,6 +2069,10 @@ public function modify_sponser($sp_id,$customer_id){
 
 
     public function modify_colateral_picture($loan_id,$col_id){
+            if (!$this->company_loan($loan_id)
+                || !$this->db->get_where('tbl_collelateral', array('col_id' => (int) $col_id, 'loan_id' => (int) $loan_id))->row()) {
+                show_404();
+            }
             if(!empty($_FILES['file_name']['name'])){
                 $config['upload_path'] = 'assets/img/';
                 $config['allowed_types'] = 'jpg|jpeg|png|gif|pdf';
@@ -1599,6 +2118,10 @@ public function modify_sponser($sp_id,$customer_id){
 
 
      public function delete_colateral($loan_id,$col_id){
+            if (!$this->company_loan($loan_id)
+                || !$this->db->get_where('tbl_collelateral', array('col_id' => (int) $col_id, 'loan_id' => (int) $loan_id))->row()) {
+                show_404();
+            }
     	$this->load->model('queries');
     	if($this->queries->remove_collateral($col_id));
     	$this->session->set_flashdata('massage','Colateral Deleted successfully');
@@ -1606,14 +2129,26 @@ public function modify_sponser($sp_id,$customer_id){
     }
 
 
+    // Last step of an officer's loan application (after collateral): the
+    // local-government step was removed, so the application is complete here.
+    public function finish_loan_application($loan_id){
+      $loan = $this->company_loan($loan_id);
+      if (!$loan) {
+        show_404();
+      }
+      if (!$this->db->where('loan_id', $loan->loan_id)->count_all_results('tbl_collelateral')) {
+        $this->session->set_flashdata('error', lang('ui_col_required'));
+        return redirect('oficer/collelateral_session/'.$loan->loan_id);
+      }
+      $this->load->helper('notify');
+      notify_loan('loan_application', $loan->loan_id);
+      $this->session->set_flashdata('massage', lang('ui_loan_application_done'));
+      return redirect('oficer/loan_pending');
+    }
+
+    // Step removed: old links go straight to the pending loan applications.
     public function local_government($loan_id){
-    	$this->load->model('queries');
-      $loan_attach = $this->queries->get_loanAttach($loan_id);
-      $region = $this->queries->get_region();
-      $local_gov = $this->queries->get_localgovernmentDetail($loan_id);
-        // print_r($local_gov);
-        //           exit();
-    	$this->load->view('oficer/local_government',['loan_attach'=>$loan_attach,'region'=>$region,'local_gov'=>$local_gov]);
+      return redirect('oficer/loan_pending');
     }
 
 
@@ -2238,19 +2773,275 @@ public function modify_sponser($sp_id,$customer_id){
     $empl_data = $this->queries->get_employee_data($empl_id);
 
     $customery = $this->queries->get_allcutomerblanchData($blanch_id);
-    $customer_id = $this->input->post('customer_id');
-    $comp_id = $this->input->post('comp_id');
-    $customer = $this->queries->search_CustomerLoan($customer_id);
+    // POST from the search box, or ?customer_id= when coming back (e.g. after uploading documents).
+    $customer_id = $this->input->post('customer_id') ?: $this->input->get('customer_id');
+    $customer = $this->queries->search_CustomerLoan((int) $customer_id);
+    if ($customer && (int) $customer->comp_id !== (int) $manager_data->comp_id) {
+        $customer = null; // another company's customer
+    }
+    if (!$customer) {
+        // Nothing selected (or not ours): the deposit/withdraw modals below need a customer.
+        $this->session->set_flashdata('error', lang('ui_customer_not_found'));
+        return redirect('oficer/teller_dashboard');
+    }
     @$customer_id = $customer->customer_id;
     @$blanch_id = $customer->blanch_id;
     $acount = $this->queries->get_customer_account_verfied($blanch_id);
 
-   // print_r($customer);
-   //       exit();
-  
- $this->load->view('oficer/search_loan_customer',['customer'=>$customer,'customery'=>$customery,'acount'=>$acount,'empl_data'=>$empl_data]);
+    $this->load->view('oficer/search_loan_customer', array_merge(
+        ['customer'=>$customer,'customery'=>$customery,'acount'=>$acount,'empl_data'=>$empl_data],
+        $this->payment_dashboard_data($customer)
+    ));
 }
 
+// Repayment calendar of one loan: every due date from the first repayment to the
+// last, with what was paid that day, the balance left, penalties and a status.
+public function loan_schedule($loan_id){
+    $data = $this->loan_schedule_data($loan_id);
+    $this->load->view('oficer/loan_schedule', $data);
+}
+
+// Same schedule as a printable A4 PDF.
+public function loan_schedule_pdf($loan_id){
+    $data = $this->loan_schedule_data($loan_id);
+    $data['company'] = $this->queries->get_companyData($data['loan']->comp_id);
+    $data['branch'] = $this->db->get_where('tbl_blanch', array('blanch_id' => $data['loan']->blanch_id))->row();
+    $data['extra'] = $this->db->get_where('tbl_sub_customer', array('customer_id' => $data['loan']->customer_id))->row();
+    $html = $this->load->view('oficer/loan_schedule_pdf', $data, true);
+
+    // Own font cache per OS user: mPDF writes its cache files 0600, so a cache shared
+    // between Apache (www-data) and another user (CLI, dev server) breaks the PDF.
+    $tmp = rtrim(sys_get_temp_dir(), '/') . '/mpdf-' . (function_exists('posix_geteuid') ? posix_geteuid() : 'app');
+    if (!is_dir($tmp)) { @mkdir($tmp, 0700, true); }
+    $mpdf = new \Mpdf\Mpdf(array('mode' => 'utf-8', 'format' => 'A4', 'orientation' => 'P', 'margin_top' => 12, 'margin_bottom' => 18, 'tempDir' => $tmp));
+    $mpdf->SetTitle(lang('ui_sch_report_title') . ' ' . $data['loan']->loan_code);
+    $mpdf->SetHTMLFooter('<div style="border-top:1px solid #444;text-align:right;font-size:9pt;font-weight:bold;font-style:italic;padding-top:4px">Generated By Brainsoft Technology</div>');
+    $mpdf->WriteHTML($html);
+    $file = 'ratiba_' . preg_replace('/[^A-Za-z0-9]/', '', (string) $data['loan']->loan_code) . '.pdf';
+    $mpdf->Output($file, 'D');
+}
+
+// Builds the schedule. Due dates follow the loan cycle: daily (day = 1), weekly
+// (7) or monthly (28-31: same day each calendar month), counted from the day the
+// loan was taken.
+private function loan_schedule_data($loan_id){
+    $loan = $this->company_loan($loan_id);
+    if (!$loan) { show_404(); }
+    $this->load->model('queries');
+    $out = $this->db->order_by('out_id', 'DESC')->get_where('tbl_outstand', array('loan_id' => $loan->loan_id))->row();
+    if (!$out || !$out->loan_stat_date || !in_array($loan->loan_status, array('withdrawal', 'out', 'done'), true)) {
+        $this->session->set_flashdata('error', lang('ui_sch_not_started'));
+        redirect('oficer/data_with_depost/' . (int) $loan->customer_id);
+        exit;
+    }
+    $customer = $this->db->get_where('tbl_customer', array('customer_id' => $loan->customer_id))->row();
+
+    $step = max(1, (int) $loan->day);
+    $monthly = $step >= 28 && $step <= 31;
+    $cycle = $step === 1 ? 'daily' : ($step === 7 ? 'weekly' : ($monthly ? 'monthly' : 'days'));
+    $count = max(1, (int) $loan->session);
+    $total = (float) $loan->loan_int;
+    $each = (float) $loan->restration > 0 ? (float) $loan->restration : round($total / $count);
+    $start = substr($out->loan_stat_date, 0, 10);
+    $today = date('Y-m-d');
+
+    $rows = array();
+    $base = new DateTime($start);
+    for ($i = 1; $i <= $count; $i++) {
+        if ($monthly) {
+            // Same day of the month; clamp to the month's last day (31 Jan -> 28 Feb).
+            $d = new DateTime($base->format('Y-m-01'));
+            $d->modify('+' . $i . ' month');
+            $day = min((int) $base->format('j'), (int) $d->format('t'));
+            $date = $d->format('Y-m-') . str_pad($day, 2, '0', STR_PAD_LEFT);
+        } else {
+            $date = date('Y-m-d', strtotime($start . ' +' . ($i * $step) . ' days'));
+        }
+        $due = $i < $count ? $each : max(0, $total - $each * ($count - 1)); // last one evens out the total
+        $rows[$date] = array('no' => $i, 'date' => $date, 'due' => $due, 'paid' => 0.0, 'penalty' => 0.0);
+    }
+    $dates = array_keys($rows);
+    $last = $dates[count($dates) - 1];
+    // A payment counts on the first due date on/after the day it was made (late ones on the last).
+    $slot = function ($day) use ($dates, $last) {
+        foreach ($dates as $d) { if ($d >= $day) { return $d; } }
+        return $last;
+    };
+
+    $payments = $this->db->query("SELECT depost_day, SUM(depost) AS amount FROM tbl_depost WHERE loan_id = ? GROUP BY depost_day", array($loan->loan_id))->result();
+    foreach ($payments as $p) {
+        if (!$p->depost_day) { continue; }
+        $rows[$slot(substr($p->depost_day, 0, 10))]['paid'] += (float) $p->amount;
+    }
+    // Penalties are charged per day; on weekly/monthly loans they belong to the next due date.
+    $penalties = $this->db->query("SELECT LEFT(rep_date,10) AS d, SUM(penart_amount) AS amount FROM tbl_customer_report WHERE loan_id = ? AND penart_amount > 0 GROUP BY LEFT(rep_date,10)", array($loan->loan_id))->result();
+    $pen_total = 0.0;
+    foreach ($penalties as $p) {
+        $pen_total += (float) $p->amount;
+        $rows[$slot($p->d)]['penalty'] += (float) $p->amount;
+    }
+    $pen_paid = (float) $this->db->query("SELECT COALESCE(SUM(penart_paid),0) AS t FROM tbl_pay_penart WHERE loan_id = ?", array($loan->loan_id))->row()->t;
+
+    // Status: what was paid on a date covers that date's installment and any excess
+    // rolls forward to the next ones (30,000 paid on a 6,000/day loan = 5 days paid).
+    $balance = $total;
+    $paid_count = 0;
+    $carry = 0.0;
+    foreach ($rows as &$r) {
+        $balance = max(0, $balance - $r['paid']);
+        $r['balance'] = $balance;
+        $pool = $carry + $r['paid'];
+        $r['covered'] = min($r['due'], $pool);
+        $carry = $pool - $r['covered'];
+        if ($r['due'] > 0 && $r['covered'] >= $r['due']) { $r['status'] = 'paid'; $paid_count++; }
+        elseif ($r['covered'] > 0) { $r['status'] = 'partly'; }
+        elseif ($r['date'] <= $today) { $r['status'] = 'not_paid'; }
+        else { $r['status'] = 'upcoming'; }
+    }
+    unset($r);
+
+    return array(
+        'loan' => $loan,
+        'customer' => $customer,
+        'rows' => array_values($rows),
+        'start' => $start,
+        'end' => $last,
+        'step' => $step,
+        'cycle' => $cycle,
+        'count' => $count,
+        'total' => $total,
+        'paid_count' => $paid_count,
+        'pen_total' => $pen_total,
+        'pen_paid' => $pen_paid,
+    );
+}
+
+// Data for the repayment dashboard cards (views/oficer/incs/payment_dashboard.php).
+private function payment_dashboard_data($customer){
+    $customer_loan = $this->queries->get_loan_active_customer($customer->customer_id);
+    $paid = $customer_loan ? $this->queries->get_total_amount_paid_loan($customer_loan->loan_id) : null;
+    return array(
+        'customer_loan' => $customer_loan,
+        'customer_extra' => $this->db->get_where('tbl_sub_customer', array('customer_id' => $customer->customer_id))->row(),
+        'guarantor' => $this->db->order_by('sp_id', 'DESC')->get_where('tbl_sponser', array('customer_id' => $customer->customer_id))->row(),
+        'loan_paid' => $paid ? (float) $paid->total_Deposit : 0,
+        'penalty_leaves' => $customer_loan && $this->db->table_exists('tbl_penalty_leave')
+            ? $this->db->order_by('pl_id', 'DESC')->limit(5)->get_where('tbl_penalty_leave', array('loan_id' => $customer_loan->loan_id))->result()
+            : array(),
+    );
+}
+
+// Officer asks that the customer is not penalised for today / tomorrow (e.g. a
+// funeral). An admin approves or rejects it (Admin::penalty_leave). POST.
+public function request_penalty_leave($loan_id){
+    $loan = $this->company_loan($loan_id);
+    if (!$loan) { show_404(); }
+    $back = 'oficer/data_with_depost/' . (int) $loan->customer_id;
+    if ($this->input->method() !== 'post') { return redirect($back); }
+    if ($loan->loan_status !== 'withdrawal') {
+        $this->session->set_flashdata('error', lang('ui_pl_not_active'));
+        return redirect($back);
+    }
+
+    $today = date('Y-m-d');
+    $tomorrow = date('Y-m-d', strtotime('+1 day'));
+    $ranges = array('today' => array($today, $today), 'tomorrow' => array($tomorrow, $tomorrow), 'both' => array($today, $tomorrow));
+    $when = $this->input->post('pl_when');
+    $reason = trim((string) $this->input->post('pl_reason'));
+    $errors = array();
+    if (!isset($ranges[$when])) { $errors[] = lang('ui_pl_err_when'); }
+    if ($reason === '') { $errors[] = lang('ui_pl_err_reason'); }
+    elseif (mb_strlen($reason) > 500) { $errors[] = lang('ui_pl_err_reason_long'); }
+    if (!$errors) {
+        list($from, $to) = $ranges[$when];
+        $clash = $this->db->where('loan_id', $loan->loan_id)
+            ->where_in('status', array('pending', 'approved'))
+            ->where('date_from <=', $to)->where('date_to >=', $from)
+            ->count_all_results('tbl_penalty_leave');
+        if ($clash) { $errors[] = lang('ui_pl_err_exists'); }
+    }
+    if ($errors) {
+        $this->session->set_flashdata('error', implode('<br>', array_map('html_escape', $errors)));
+        return redirect($back);
+    }
+
+    $this->db->insert('tbl_penalty_leave', array(
+        'comp_id' => $loan->comp_id,
+        'blanch_id' => $loan->blanch_id,
+        'loan_id' => $loan->loan_id,
+        'customer_id' => $loan->customer_id,
+        'empl_id' => $this->session->userdata('empl_id'),
+        'date_from' => $from,
+        'date_to' => $to,
+        'reason' => $reason,
+        'status' => 'pending',
+    ));
+    $this->load->helper('notify');
+    notify_loan('penalty_leave', $loan->loan_id, array(
+        'days' => date('d/m', strtotime($from)) . ($to !== $from ? '-' . date('d/m', strtotime($to)) : ''),
+        'reason' => $reason,
+    ));
+    $this->session->set_flashdata('massage', lang('ui_pl_sent'));
+    return redirect($back);
+}
+
+
+
+// Upload the customer's or the guarantor's PDFs (identification letter, ID
+// card) from the payments dashboard. POST, multipart; who = customer|sponsor.
+public function upload_loan_documents($customer_id){
+    $customer = $this->company_customer($customer_id);
+    if (!$customer || $this->input->method() !== 'post') {
+        show_404();
+    }
+    $back = 'oficer/search_customerData?customer_id='.(int) $customer->customer_id;
+    $who = $this->input->post('who') === 'sponsor' ? 'sponsor' : 'customer';
+    if ($who === 'customer') {
+        $table = 'tbl_sub_customer';
+        $row = $this->db->get_where($table, array('customer_id' => $customer->customer_id))->row();
+        $where = array('customer_id' => $customer->customer_id);
+        $fields = array('id_letter_file' => 'ui_id_letter', 'id_card_file' => 'ui_id_card');
+        if (!$row) {
+            $this->db->insert($table, $where);
+            $row = $this->db->get_where($table, $where)->row();
+        }
+    } else {
+        $table = 'tbl_sponser';
+        $row = $this->db->order_by('sp_id', 'DESC')->get_where($table, array('customer_id' => $customer->customer_id))->row();
+        if (!$row) {
+            $this->session->set_flashdata('error', lang('ui_sp_not_found'));
+            return redirect($back);
+        }
+        $where = array('sp_id' => $row->sp_id);
+        $fields = array('sp_id_letter' => 'ui_sp_id_letter', 'sp_id_card' => 'ui_sp_id_card');
+    }
+
+    $saved = 0; $errors = array();
+    foreach ($fields as $field => $label) {
+        if (empty($_FILES[$field]['name'])) {
+            continue;
+        }
+        $up = $this->upload_customer_pdf($field, ($who === 'sponsor' ? 'sp' : '').$customer->customer_id);
+        if (!$up['ok']) {
+            $errors[] = lang($label).': '.$up['error'];
+            continue;
+        }
+        $old = (string) $row->$field;
+        $this->db->where($where)->update($table, array($field => $up['path']));
+        if ($old !== '' && strpos($old, 'assets/upload/customer_docs/') === 0 && strpos($old, '..') === false) {
+            @unlink(FCPATH.$old);
+        }
+        $saved++;
+    }
+    if ($errors) {
+        $this->session->set_flashdata('error', implode('<br>', array_map('html_escape', $errors)));
+    } elseif ($saved) {
+        $this->session->set_flashdata('massage', lang('ui_docs_saved'));
+    } else {
+        $this->session->set_flashdata('error', lang('ui_docs_none'));
+    }
+    return redirect($back);
+}
 
 
 public function create_withdrow_balance($customer_id){
@@ -2417,6 +3208,8 @@ public function create_withdrow_balance($customer_id){
               $this->update_returntime($loan_id,$day,$dis_day,$with_date);
               $this->insert_startLoan_date($comp_id,$loan_id,$blanch_id,$end_date,$customer_id,$with_date);
               $this->update_customer_status($customer_id);
+              $this->load->helper('notify');
+              notify_loan('loan_disbursed', $loan_id, array('amount' => $withdrow_newbalance));
               if($company_data->sms_status == 'YES'){
                  if(@$smscount->sms_number == TRUE) {
                 $new_sms = 1;
@@ -2620,24 +3413,28 @@ $this->db->query("INSERT INTO tbl_outstand (`comp_id`,`loan_id`,`blanch_id`,`loa
       }
 
 
-  public function data_with_depost($customer_id){
+  public function data_with_depost($customer_id = null){
     $this->load->model('queries');
     $blanch_id = $this->session->userdata('blanch_id');
     $empl_id = $this->session->userdata('empl_id');
     $manager_data = $this->queries->get_manager_data($empl_id);
-    $comp_id = $manager_data->comp_id;
-    $company_data = $this->queries->get_companyData($comp_id);
-    $blanch_data = $this->queries->get_blanchData($blanch_id);
     $empl_data = $this->queries->get_employee_data($empl_id);
 
-    $customer = $this->queries->search_CustomerLoan($customer_id);
+    // Failed deposit/withdraw forms call this without an argument: fall back to the posted customer.
+    if ($customer_id === null) {
+        $customer_id = $this->input->post('customer_id');
+    }
+    $customer = $this->queries->search_CustomerLoan((int) $customer_id);
+    if (!$customer || (int) $customer->comp_id !== (int) $manager_data->comp_id) {
+        $this->session->set_flashdata('error', lang('ui_customer_not_found'));
+        return redirect('oficer/teller_dashboard');
+    }
     $customery = $this->queries->get_allcutomerblanchData($blanch_id);
-    $customer_id = $this->input->post('customer_id');
-    $comp_id = $this->input->post('comp_id');
-    
-    @$blanch_id = $customer->blanch_id;
-    $acount = $this->queries->get_customer_account_verfied($blanch_id);
-    $this->load->view('oficer/depost_withdrow',['customer'=>$customer,'customery'=>$customery,'acount'=>$acount,'empl_data'=>$empl_data]);
+    $acount = $this->queries->get_customer_account_verfied($customer->blanch_id);
+    $this->load->view('oficer/depost_withdrow', array_merge(
+        ['customer'=>$customer,'customery'=>$customery,'acount'=>$acount,'empl_data'=>$empl_data],
+        $this->payment_dashboard_data($customer)
+    ));
 }
 
 
@@ -4362,6 +5159,18 @@ public function filter_cashTransaction(){
     }
 
 
+// Reject a loan request (button on the approval page). Only a request of the
+// officer's own company that is still waiting (open) can be rejected.
+public function reject_loan($loan_id){
+    $loan = $this->company_loan($loan_id);
+    if (!$loan) { show_404(); }
+    if ($loan->loan_status === 'open') {
+        $this->db->where('loan_id', $loan->loan_id)->update('tbl_loans', array('loan_status' => 'reject'));
+        $this->session->set_flashdata('massage', 'Loan Rejected successfully');
+    }
+    return redirect('oficer/loan_pending');
+}
+
 public function loan_rejected(){
     $this->load->model('queries');
     $blanch_id = $this->session->userdata('blanch_id');
@@ -5795,33 +6604,10 @@ $days_remain = $this->queries->get_loan_active_customer($customer_id);
 // return true;
 // }
 
-public function sendsms($phone,$massage){
-	//public function sendsms(){f
-	//$phone = '255628323760';
-	//$massage = 'mapenzi yanauwa';
-	$api_key = 'Su33xZCzIDPALbL4';                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               
-	//$api_key = 'qFzd89PXu1e/DuwbwxOE5uUBn6';
-	//$curl = curl_init();
-  $url = "https://sms-api.kadolab.com/api/send-sms";
-    $token = "10|U9Ezfo9IcXqzS77yftLLqKLJ518mOBjMdglthocJ7d72b305";
-
-
-  $ch = curl_init($url);
-  curl_setopt($ch, CURLOPT_POST, true);
-  curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-  curl_setopt($ch, CURLOPT_HTTPHEADER, [
-    'Authorization: Bearer '. $token,
-    'Content-Type: application/json',
-  ]);
-  curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode([
-    "phoneNumbers" => ["+$phone"],
-    "message" => $massage
-  ]));
-
-$server_output = curl_exec($ch);
-curl_close ($ch);
-
-//print_r($server_output);
+// Sends an SMS with the token saved on Company Settings (see helpers/sms_helper.php).
+private function sendsms($phone,$massage,$comp_id = null){
+  $this->load->helper('sms');
+  return sms_send($phone, $massage, $comp_id ?: $this->session->userdata('comp_id'));
 }
 
 
@@ -5833,5 +6619,81 @@ curl_close ($ch);
         $this->lang->load('menu',$lang);
         if (!$this->session->userdata("empl_id"))
             return redirect("welcome/employee_login");
+        $this->sync_branch();
+        // A zone manager may change branch even when the current one is unpaid.
+        if (strtolower((string) $this->router->fetch_method()) === 'switch_branch') { return; }
+        // Zone manager: only the System Access the admin gave them (on their own branches).
+        $method = $this->router->fetch_method();
+        if (!oficer_can_method($method, $this->input->method())) {
+            $perm = oficer_perm_for_method($method);
+            $action = admin_method_action($method, $this->input->method(), $perm);
+            $msg = admin_actions($perm)
+                ? sprintf(lang('ui_perm_action_denied'), lang(admin_perm_actions()[$action]), lang(admin_perm_keys()[$perm]))
+                : sprintf(lang('ui_perm_denied'), lang(admin_perm_keys()[$perm]));
+            if ($this->input->is_ajax_request() || $this->input->method() !== 'get') { show_error($msg, 403); }
+            $this->session->set_flashdata('error', $msg);
+            redirect('oficer/index');
+            exit;
+        }
+        // Forms post comp_id / blanch_id: never another company, and for a zone
+        // manager never a branch outside their zone.
+        if ($this->input->method() === 'post') {
+            $p_comp = $this->input->post('comp_id');
+            if ($p_comp !== null && $p_comp !== '' && (int) $p_comp !== (int) $this->session->userdata('comp_id')) { show_error(lang('ui_no_access'), 403); }
+            $zone_ids = array_map(function ($b) { return (int) $b->blanch_id; }, zone_session_branches());
+            // An officer on System Access works on their own branch only.
+            if (!$zone_ids && admin_session_perms() !== null) { $zone_ids = array((int) $this->session->userdata('blanch_id')); }
+            $p_branch = $this->input->post('blanch_id');
+            if ($zone_ids && $p_branch !== null && $p_branch !== '' && !in_array((int) $p_branch, $zone_ids, true)) { show_error(lang('ui_no_access'), 403); }
+        }
+        // Subscription: block the user when the branch (or, for admins, every branch) is unpaid.
+        $sub = sub_session_status();
+        if ($sub['locked']) {
+            if ($this->input->is_ajax_request() || $this->input->method() !== 'get') {
+                show_error(lang('ui_sub_locked_title'), 403);
+            }
+            redirect('subscription/locked');
+            exit;
+        }
 }  
+
+    /**
+     * Keeps the session branch right: follows a transfer or position change
+     * made by the admin while logged in. A zone manager stays on the branch
+     * they picked when it is one of their zone branches (else their own
+     * branch or the first zone branch), and is moved off an unpaid branch
+     * when another of their branches is paid.
+     */
+    private function sync_branch() {
+        $me = $this->db->select('blanch_id, position_id')->where('empl_id', (int) $this->session->userdata('empl_id'))->get('tbl_employee')->row();
+        if (!$me) { return; }
+        if ((string) $me->position_id !== (string) $this->session->userdata('position_id')) {
+            $this->session->set_userdata('position_id', $me->position_id);
+        }
+        $cur = (int) $this->session->userdata('blanch_id');
+        $zone = zone_is_manager_position($me->position_id) ? zone_session_branches() : array();
+        if (!$zone) {
+            if ((int) $me->blanch_id !== $cur) { $this->session->set_userdata('blanch_id', $me->blanch_id); }
+            return;
+        }
+        $ids = array_map(function ($b) { return (int) $b->blanch_id; }, $zone);
+        $want = in_array($cur, $ids, true) ? $cur : (in_array((int) $me->blanch_id, $ids, true) ? (int) $me->blanch_id : $ids[0]);
+        if (sub_branch_state($want) === 'expired') {
+            foreach ($ids as $id) { if (sub_branch_state($id) !== 'expired') { $want = $id; break; } }
+        }
+        if ($want !== $cur) { $this->session->set_userdata('blanch_id', $want); }
+    }
+
+    /** Zone manager: work on another of their branches (POST blanch_id). */
+    public function switch_branch() {
+        if ($this->input->method() !== 'post') { return redirect('oficer/index'); }
+        $to = (int) $this->input->post('blanch_id');
+        $ids = array_map(function ($b) { return (int) $b->blanch_id; }, zone_session_branches());
+        if (!in_array($to, $ids, true)) { show_error(lang('ui_no_access'), 403); }
+        $this->session->set_userdata('blanch_id', $to);
+        foreach (zone_session_branches() as $b) {
+            if ((int) $b->blanch_id === $to) { $this->session->set_flashdata('massage', sprintf(lang('ui_zone_switched'), $b->blanch_name)); }
+        }
+        return redirect('oficer/index');
+    }
 }

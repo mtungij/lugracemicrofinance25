@@ -32,6 +32,17 @@
                             </div> 
                         </div> 
                     <?php endif; ?>
+                    <?php if ($ve = validation_errors()): ?>
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="alert alert-danger">
+                                <strong><?php echo lang('ui_form_errors_title'); ?></strong>
+                                <ul style="margin:8px 0 0 18px;padding:0;"><?php echo $ve; ?></ul>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endif; ?>
+
             <div class="row clearfix">
                 <div class="col-md-12">
                     <div class="card">
@@ -39,28 +50,28 @@
                             <h2><?php echo $this->lang->line("registercustomer_menu"); ?></h2>
                         </div>
                         <div class="body">
-                            <?php echo form_open("oficer/create_customer") ?>
+                            <?php echo form_open("oficer/create_customer", array("novalidate" => "novalidate")) ?>
                             <div class="row">
 
                                 <div class="col-lg-4 col-6">
                                     <span><?php echo $this->lang->line("first_name_menu"); ?>:</span>
-                            <input type="text" name="f_name" placeholder="<?php echo $this->lang->line("first_name_menu"); ?>" autocomplete="off" class="form-control input-sm" required>
+                            <input type="text" name="f_name" value="<?php echo set_value('f_name'); ?>" placeholder="<?php echo $this->lang->line("first_name_menu"); ?>" autocomplete="off" class="form-control input-sm" required>
                                 </div>
                                 <div class="col-lg-4 col-6">
                                     <span><?php echo $this->lang->line("midle_name_menu"); ?>:</span>
-                                    <input type="text" name="m_name" placeholder="<?php echo $this->lang->line("midle_name_menu"); ?>" autocomplete="off" class="form-control input-sm" required>
+                                    <input type="text" name="m_name" value="<?php echo set_value('m_name'); ?>" placeholder="<?php echo $this->lang->line("midle_name_menu"); ?>" autocomplete="off" class="form-control input-sm" required>
                                 </div>
                                 <input type="hidden" name="comp_id" value="<?php echo $empl_data->comp_id; ?>">
                                 <div class="col-lg-4 col-6">
                                     <span><?php echo $this->lang->line("last_name_menu"); ?>:</span>
-                                    <input type="text" name="l_name" placeholder="<?php echo $this->lang->line("last_name_menu"); ?>" autocomplete="off" class="form-control input-sm" required>
+                                    <input type="text" name="l_name" value="<?php echo set_value('l_name'); ?>" placeholder="<?php echo $this->lang->line("last_name_menu"); ?>" autocomplete="off" class="form-control input-sm" required>
                                 </div>
 
                                 <!-- <div class="col-lg-3 col-6">
                                     <span>Branch:</span>
                                 <select type="number" name="blanch_id" class="form-control select2 input-sm" id="blanch" required class="form-control input-sm">
                                 <option value="">Select Blanch</option>
-                                <?php foreach ($blanch as $blanchs): ?>
+                                <?php foreach ((isset($blanch) ? $blanch : array()) as $blanchs): ?>
                                 <option value="<?php echo $blanchs->blanch_id; ?>"><?php echo $blanchs->blanch_name; ?></option>
                                 <?php endforeach;?>
                             </select>
@@ -70,37 +81,32 @@
 
                                 <div class="col-lg-4 col-6">
                                     <span><?php echo $this->lang->line("employee_menu") ?>:</span>
-                                <select type="number" name="empl_id" class="form-control select2 input-sm" id="empl" required class="form-control input-sm">
-                                <option value="<?php echo $empl_data->empl_id; ?>"><?php echo $empl_data->empl_name; ?></option>
-                                <?php foreach ($employee as $employees): ?>
-                                <option value="<?php echo $employees->empl_id; ?>"><?php echo $employees->empl_name; ?></option>
-                                <?php endforeach; ?>
-                                
-                            </select>
+                                <!-- Always the logged-in officer (enforced again in Oficer::create_customer). -->
+                                <input type="text" class="form-control input-sm" value="<?php echo htmlspecialchars($empl_data->empl_name); ?>" readonly>
                                 </div>
                         
                                 <div class="col-lg-4 col-6">
                                     <span><?php echo $this->lang->line("gender_menu"); ?>:</span>
                                 <select type="text" name="gender" class="form-control select2 input-sm" required class="form-control input-sm">
                                 <option value=""><?php echo $this->lang->line("selectgender_menu"); ?></option>
-                                <option value="male"><?php echo $this->lang->line("male_menu") ?></option>
-                                <option value="female"><?php echo $this->lang->line("female_menu") ?></option>
+                                <option value="male" <?php echo set_select('gender', 'male'); ?>><?php echo $this->lang->line("male_menu") ?></option>
+                                <option value="female" <?php echo set_select('gender', 'female'); ?>><?php echo $this->lang->line("female_menu") ?></option>
                             </select>
                                 </div>
                                 <div class="col-lg-4 col-6">
                                     <span><?php echo $this->lang->line("date_birth_menu"); ?>:</span>
-                            <input type="date" name="date_birth" onchange="getDate(this.value)" placeholder="Date of Birth" autocomplete="off" class="form-control input-sm" required>
+                            <input type="date" name="date_birth" value="<?php echo set_value('date_birth'); ?>" onchange="getDate(this.value)" placeholder="Date of Birth" autocomplete="off" class="form-control input-sm" required>
                                 </div>
                                 <div class="col-lg-4 col-6">
                                     <span><?php echo $this->lang->line("year_customer_menu"); ?>:</span>
-                            <input type="" id="age" name="age" readonly class="form-control input-sm" value="" required>
+                            <input type="" id="age" name="age" readonly class="form-control input-sm" value="<?php echo set_value('age'); ?>" required>
                             <input type="hidden" name="registration_fee" value="10000">
                             <?php $date = date("Y-m-d"); ?>
                             <input type="hidden" name="reg_date" value="<?php echo $date; ?>">
                                 </div>
                                     <div class="col-lg-4 col-6">
                                     <span><?php echo $this->lang->line("phone_number_menu"); ?>:</span>
-                            <input type="number" name="phone_no" placeholder="Eg,7538, 6283" autocomplete="off" class="form-control input-sm" required >
+                            <input <?php echo tz_phone_attrs(); ?> name="phone_no" value="<?php echo set_value('phone_no'); ?>" placeholder="<?php echo lang('ui_phone_ph'); ?>" autocomplete="off" class="form-control input-sm" required >
                                 </div>
                              <!--        <div class="col-lg-4 form-group-sub">
                                     <label class="form-control-label">*Region:</label>
@@ -114,15 +120,15 @@
                                 <input type="hidden" name="region_id" value="1">
                                     <div class="col-lg-4 col-6">
                                     <span><?php echo $this->lang->line("district_menu"); ?>:</span>
-                            <input type="text" name="district" placeholder="<?php echo $this->lang->line("district_menu"); ?>" autocomplete="off" class="form-control input-sm" required>
+                            <input type="text" name="district" value="<?php echo set_value('district'); ?>" placeholder="<?php echo $this->lang->line("district_menu"); ?>" autocomplete="off" class="form-control input-sm" required>
                                 </div>
                                     <div class="col-lg-6 col-6">
                                     <span><?php echo $this->lang->line("ward_menu"); ?>:</span>
-                            <input type="text" name="ward" placeholder="<?php echo $this->lang->line("ward_menu"); ?>" autocomplete="off" class="form-control input-sm" required>
+                            <input type="text" name="ward" value="<?php echo set_value('ward'); ?>" placeholder="<?php echo $this->lang->line("ward_menu"); ?>" autocomplete="off" class="form-control input-sm" required>
                                 </div>
                                         <div class="col-lg-6 col-12">
                                     <span><?php echo $this->lang->line("street_menu"); ?>:</span>
-                            <input type="text" name="street" placeholder="street" autocomplete="off" class="form-control input-sm" required>
+                            <input type="text" name="street" value="<?php echo set_value('street'); ?>" placeholder="street" autocomplete="off" class="form-control input-sm" required>
                                 </div>
                                 <br>
                                 </div>

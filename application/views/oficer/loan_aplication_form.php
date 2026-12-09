@@ -1,6 +1,12 @@
 <?php include('incs/header.php'); ?>
 <?php include('incs/nav.php'); ?>
 <?php include('incs/side.php'); ?>
+<?php
+// Value the old "Yes" option of "Je, Mkopo Unakatwa Kutoka kwa Ada ya Mkopo?" sent
+// (GENERAL fees -> YES, per loan product -> NO, both labelled "Ndiyo").
+$ui_fee_cat = isset($loan_fee_category->fee_category) ? $loan_fee_category->fee_category : '';
+$ui_fee_yes = $ui_fee_cat === 'LOAN PRODUCT' ? 'NO' : 'YES';
+?>
 
 
 
@@ -11,7 +17,7 @@
                 <div class="row">
                     <div class="col-lg-6 col-md-8 col-sm-12">
                         <ul class="breadcrumb">
-                            <li class="breadcrumb-item"><a href="<?php echo base_url("admin/index"); ?>"><i class="icon-home"></i></a></li>
+                            <li class="breadcrumb-item"><a href="<?php echo base_url("oficer/index"); ?>"><i class="icon-home"></i></a></li>
                             
                             <li class="breadcrumb-item active"><?php echo $this->lang->line("applyloan_menu") ?></li>
                             <li class="breadcrumb-item active"><?php echo $this->lang->line("loan_form_menu"); ?></li>
@@ -89,12 +95,9 @@ $paid = @$paid_penart->total_PaidPenart;
                                     </div> -->
                                     <div class="col-lg-3 form-group-sub">
                                         <span><?php echo $this->lang->line("employee_menu"); ?>:</span>
-                                        <select type="number" name="empl_id" class="form-control select2">
-                                            <option value="<?php echo $customer->empl_id; ?>"><?php echo $customer->empl_name; ?></option>
-                                            <?php foreach ($mpl_data_blanch as $mpl_data_blanchs): ?>
-                                            <option value="<?php echo $mpl_data_blanchs->empl_id; ?>"><?php echo $mpl_data_blanchs->empl_name; ?></option>
-                                            <?php endforeach; ?>
-                                        </select>
+                                        <!-- Always the logged-in officer (enforced again in the controller). -->
+                                        <input type="text" class="form-control" value="<?php echo html_escape($empl_data->empl_name); ?>" readonly>
+                                        <input type="hidden" name="empl_id" value="<?php echo (int) $empl_data->empl_id; ?>">
                                     </div>
 
                                     <input type="hidden" name="comp_id" value="<?php echo $empl_data->comp_id; ?>">
@@ -103,7 +106,7 @@ $paid = @$paid_penart->total_PaidPenart;
 
                                     <div class="col-lg-3 form-group-sub">
                                         <span><?php echo $this->lang->line("loan_amount_appy_menu"); ?>:</span>
-                                        <input type="number" name="how_loan" placeholder="Loan Amount Applied" autocomplete="off" class="form-control input-sm" required>
+                                        <input type="text" inputmode="numeric" data-money name="how_loan" placeholder="Loan Amount Applied" autocomplete="off" class="form-control input-sm" required>
                                     </div>
 
                                     <div class="col-lg-3 form-group-sub">
@@ -147,21 +150,8 @@ $paid = @$paid_penart->total_PaidPenart;
                                         </select>
                                     </div>
                                     
-                                    <div class="col-lg-3 form-group-sub">
-                                        <span><b><?php echo $this->lang->line("makato_menu"); ?>?:</b></span>
-                                        <select type="number" name="fee_status" class="form-control" required>
-                                            <option value=""><?php echo $this->lang->line("select_menu"); ?></option>
-                                            <?php if ($loan_fee_category->fee_category == 'GENERAL') {
-                                             ?>
-                                            <option value="YES"><?php echo $this->lang->line("yes_menu"); ?></option>
-                                            <!-- <option value="NO">NO</option> -->
-                                        <?php }elseif ($loan_fee_category->fee_category == 'LOAN PRODUCT') {
-                                         ?>
-                                         <option value="NO"><?php echo $this->lang->line("yes_menu"); ?></option>
-                                         <?php }else{ ?>
-                                            <?php } ?>
-                                        </select>
-                                    </div>
+                                    <!-- "Is the loan fee deducted from the loan?" is always YES: hidden. -->
+                                    <input type="hidden" name="fee_status" value="<?php echo html_escape($ui_fee_yes); ?>">
 
                                     <div class="col-lg-3 form-group-sub">
                                         <span><?php echo $this->lang->line("reason_loan_menu"); ?>:</span>
@@ -236,12 +226,9 @@ $paid = @$paid_penart->total_PaidPenart;
                                     </div> -->
                                     <div class="col-lg-3 form-group-sub">
                                         <span><?php echo $this->lang->line("employee_menu"); ?>:</span>
-                                        <select type="number" name="empl_id" class="form-control select2">
-                                            <option value="<?php echo $customer->empl_id; ?>"><?php echo $customer->empl_name; ?></option>
-                                            <?php foreach ($mpl_data_blanch as $mpl_data_blanchs): ?>
-                                            <option value="<?php echo $mpl_data_blanchs->empl_id; ?>"><?php echo $mpl_data_blanchs->empl_name; ?></option>
-                                            <?php endforeach; ?>
-                                        </select>
+                                        <!-- Always the logged-in officer (enforced again in the controller). -->
+                                        <input type="text" class="form-control" value="<?php echo html_escape($empl_data->empl_name); ?>" readonly>
+                                        <input type="hidden" name="empl_id" value="<?php echo (int) $empl_data->empl_id; ?>">
                                     </div>
 
                                     <input type="hidden" name="comp_id" value="<?php echo $empl_data->comp_id; ?>">
@@ -250,7 +237,7 @@ $paid = @$paid_penart->total_PaidPenart;
 
                                     <div class="col-lg-3 form-group-sub">
                                         <span><?php echo $this->lang->line("loan_amount_appy_menu"); ?>:</span>
-                                        <input type="number" name="how_loan" placeholder="<?php echo $this->lang->line("loan_amount_appy_menu"); ?>" autocomplete="off" class="form-control input-sm" required>
+                                        <input type="text" inputmode="numeric" data-money name="how_loan" placeholder="<?php echo $this->lang->line("loan_amount_appy_menu"); ?>" autocomplete="off" class="form-control input-sm" required>
                                     </div>
 
                                     <div class="col-lg-3 form-group-sub">
@@ -294,21 +281,8 @@ $paid = @$paid_penart->total_PaidPenart;
                                         </select>
                                     </div>
                                     
-                                    <div class="col-lg-3 form-group-sub">
-                                        <span><b><?php echo $this->lang->line("makato_menu"); ?>?:</b></span>
-                                        <select type="number" name="fee_status" class="form-control" required>
-                                            <option value=""><?php echo $this->lang->line("select_menu"); ?></option>
-                                            <?php if ($loan_fee_category->fee_category == 'GENERAL') {
-                                             ?>
-                                            <option value="YES"><?php echo $this->lang->line("yes_menu"); ?></option>
-                                            <!-- <option value="NO">NO</option> -->
-                                        <?php }elseif ($loan_fee_category->fee_category == 'LOAN PRODUCT') {
-                                         ?>
-                                         <option value="NO"><?php echo $this->lang->line("yes_menu"); ?></option>
-                                         <?php }else{ ?>
-                                            <?php } ?>
-                                        </select>
-                                    </div>
+                                    <!-- "Is the loan fee deducted from the loan?" is always YES: hidden. -->
+                                    <input type="hidden" name="fee_status" value="<?php echo html_escape($ui_fee_yes); ?>">
 
                                     <div class="col-lg-3 form-group-sub">
                                         <span><?php echo $this->lang->line("reason_loan_menu"); ?>:</span>
@@ -361,12 +335,9 @@ $paid = @$paid_penart->total_PaidPenart;
                                     </div> -->
                                     <div class="col-lg-3 form-group-sub">
                                         <span><?php echo $this->lang->line("employee_menu"); ?>:</span>
-                                        <select type="number" name="empl_id" class="form-control select2">
-                                            <option value="<?php echo $customer->empl_id; ?>"><?php echo $customer->empl_name; ?></option>
-                                            <?php foreach ($mpl_data_blanch as $mpl_data_blanchs): ?>
-                                            <option value="<?php echo $mpl_data_blanchs->empl_id; ?>"><?php echo $mpl_data_blanchs->empl_name; ?></option>
-                                            <?php endforeach; ?>
-                                        </select>
+                                        <!-- Always the logged-in officer (enforced again in the controller). -->
+                                        <input type="text" class="form-control" value="<?php echo html_escape($empl_data->empl_name); ?>" readonly>
+                                        <input type="hidden" name="empl_id" value="<?php echo (int) $empl_data->empl_id; ?>">
                                     </div>
 
                                     <input type="hidden" name="comp_id" value="<?php echo $empl_data->comp_id; ?>">
@@ -376,7 +347,7 @@ $paid = @$paid_penart->total_PaidPenart;
                                   
                                     <div class="col-lg-3 form-group-sub">
                                         <span><?php echo $this->lang->line("loan_amount_appy_menu"); ?>:</span>
-                                        <input type="number" name="how_loan" value="<?php echo $skip_next->how_loan; ?>" placeholder="Loan Amount Applied" autocomplete="off" class="form-control input-sm" required>
+                                        <input type="text" inputmode="numeric" data-money name="how_loan" value="<?php echo number_format((float) $skip_next->how_loan); ?>" placeholder="Loan Amount Applied" autocomplete="off" class="form-control input-sm" required>
                                     </div>
 
                                     <div class="col-lg-3 form-group-sub">
@@ -441,21 +412,8 @@ $paid = @$paid_penart->total_PaidPenart;
                                         </select>
                                     </div>
                                     
-                                    <div class="col-lg-3 form-group-sub">
-                                        <span><b><?php echo $this->lang->line("makato_menu"); ?>?:</b></span>
-                                        <select type="number" name="fee_status" class="form-control" required>
-                                            <option value="<?php echo $skip_next->fee_status;?>"><?php echo $skip_next->fee_status;?></option>
-                                            <?php if ($loan_fee_category->fee_category == 'GENERAL') {
-                                             ?>
-                                            <option value="YES"><?php echo $this->lang->line("yes_menu"); ?></option>
-                                            <!-- <option value="NO">NO</option> -->
-                                        <?php }elseif ($loan_fee_category->fee_category == 'LOAN PRODUCT') {
-                                         ?>
-                                         <option value="NO"><?php echo $this->lang->line("yes_menu"); ?></option>
-                                         <?php }else{ ?>
-                                            <?php } ?>
-                                        </select>
-                                    </div>
+                                    <!-- "Is the loan fee deducted from the loan?" is always YES: hidden. -->
+                                    <input type="hidden" name="fee_status" value="<?php echo html_escape($ui_fee_yes); ?>">
 
                                     <div class="col-lg-3 form-group-sub">
                                         <span><?php echo $this->lang->line("reason_loan_menu"); ?>:</span>
@@ -510,12 +468,9 @@ $paid = @$paid_penart->total_PaidPenart;
                                     </div> -->
                                     <div class="col-lg-3 form-group-sub">
                                         <span><?php echo $this->lang->line("employee_menu"); ?>:</span>
-                                        <select type="number" name="empl_id" class="form-control select2">
-                                            <option value="<?php echo $customer->empl_id; ?>"><?php echo $customer->empl_name; ?></option>
-                                            <?php foreach ($mpl_data_blanch as $mpl_data_blanchs): ?>
-                                            <option value="<?php echo $mpl_data_blanchs->empl_id; ?>"><?php echo $mpl_data_blanchs->empl_name; ?></option>
-                                            <?php endforeach; ?>
-                                        </select>
+                                        <!-- Always the logged-in officer (enforced again in the controller). -->
+                                        <input type="text" class="form-control" value="<?php echo html_escape($empl_data->empl_name); ?>" readonly>
+                                        <input type="hidden" name="empl_id" value="<?php echo (int) $empl_data->empl_id; ?>">
                                     </div>
 
                                     <input type="hidden" name="comp_id" value="<?php echo $empl_data->comp_id; ?>">
@@ -524,7 +479,7 @@ $paid = @$paid_penart->total_PaidPenart;
 
                                     <div class="col-lg-3 form-group-sub">
                                         <span><?php echo $this->lang->line("loan_amount_appy_menu"); ?>:</span>
-                                        <input type="number" name="how_loan" value="<?php echo $reject_skip->how_loan; ?>" placeholder="Loan Amount Applied" autocomplete="off" class="form-control input-sm" required>
+                                        <input type="text" inputmode="numeric" data-money name="how_loan" value="<?php echo number_format((float) $reject_skip->how_loan); ?>" placeholder="Loan Amount Applied" autocomplete="off" class="form-control input-sm" required>
                                     </div>
 
                                     <div class="col-lg-3 form-group-sub">
@@ -590,21 +545,8 @@ $paid = @$paid_penart->total_PaidPenart;
                                         </select>
                                     </div>
                                     
-                                    <div class="col-lg-3 form-group-sub">
-                                        <span><b><?php echo $this->lang->line("makato_menu") ?>?:</b></span>
-                                        <select type="number" name="fee_status" class="form-control" required>
-                                            <option value="<?php echo $reject_skip->fee_status;?>"><?php echo $reject_skip->fee_status;?></option>
-                                            <?php if ($loan_fee_category->fee_category == 'GENERAL') {
-                                             ?>
-                                            <option value="YES"><?php echo $this->lang->line("yes_menu") ?></option>
-                                           <!--  <option value="NO">NO</option> -->
-                                        <?php }elseif ($loan_fee_category->fee_category == 'LOAN PRODUCT') {
-                                         ?>
-                                         <option value="NO"><?php echo $this->lang->line("yes_menu") ?></option>
-                                         <?php }else{ ?>
-                                            <?php } ?>
-                                        </select>
-                                    </div>
+                                    <!-- "Is the loan fee deducted from the loan?" is always YES: hidden. -->
+                                    <input type="hidden" name="fee_status" value="<?php echo html_escape($ui_fee_yes); ?>">
 
                                     <div class="col-lg-3 form-group-sub">
                                         <span><?php echo $this->lang->line("reason_loan_menu") ?>:</span>
@@ -654,6 +596,131 @@ $paid = @$paid_penart->total_PaidPenart;
    
 
 
+
+<style>
+.lp-modal .modal-content { border: 0; border-radius: var(--radius, 12px); overflow: hidden; background: var(--surface, #fff); color: var(--text, #111827); }
+.lp-modal .modal-header { background: var(--primary-grad, #0891b2); border: 0; }
+.lp-modal .modal-title { color: #fff; font-weight: 700; }
+.lp-modal .modal-header .close { color: #fff; opacity: .9; }
+.lp-sub { color: var(--muted, #6b7280); margin-bottom: 14px; }
+.lp-rows { border: 1px solid var(--border, #e5e7eb); border-radius: 10px; overflow: hidden; }
+.lp-row { display: flex; justify-content: space-between; gap: 12px; padding: 11px 14px; }
+.lp-row + .lp-row { border-top: 1px solid var(--border, #e5e7eb); }
+.lp-row span { color: var(--text-2, #4b5563); }
+.lp-row b { color: var(--text, #111827); text-align: right; }
+.lp-row.hl { background: var(--primary-soft, #ecfeff); }
+.lp-row.hl b { color: var(--primary-700, #0e7490); font-size: 1.15rem; }
+.lp-row.big b { font-size: 1.15rem; }
+.lp-errors { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 8px; padding: 12px 16px; }
+.lp-errors ul { margin: 6px 0 0 18px; padding: 0; }
+.lp-modal .modal-footer { display: flex; gap: 10px; justify-content: flex-end; }
+.lp-modal .modal-footer .btn { font-weight: 600; min-width: 130px; }
+</style>
+
+<div class="modal fade lp-modal" id="loanPreview" tabindex="-1" role="dialog" aria-hidden="true" data-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><?php echo lang('ui_lp_title'); ?></h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body" id="lpBody"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal"><?php echo lang('ui_lp_edit'); ?></button>
+                <button type="button" class="btn btn-primary" id="lpConfirm"><?php echo lang('ui_lp_confirm'); ?></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Before the loan application is submitted, show the interest and repayment
+// (calculated on the server with the system's own formulas) and ask to confirm.
+document.addEventListener('DOMContentLoaded', function () {
+    var forms = Array.prototype.filter.call(document.querySelectorAll('form'), function (f) {
+        return /oficer\/(create|modify)_loanapplication\//.test(f.getAttribute('action') || '');
+    });
+    if (!forms.length) return;
+    var $m = $('#loanPreview').appendTo('body');
+    var body = document.getElementById('lpBody');
+    var confirmBtn = document.getElementById('lpConfirm');
+    var URL_ = <?php echo json_encode(base_url('oficer/loan_preview')); ?>;
+    var T = <?php echo json_encode(array(
+        'sub' => lang('ui_lp_sub'), 'product' => lang('ui_lp_product'), 'amount' => lang('ui_lp_amount'),
+        'rate' => lang('ui_lp_rate'), 'interest' => lang('ui_lp_interest'), 'total' => lang('ui_lp_total'),
+        'per' => lang('ui_lp_per'), 'count' => lang('ui_lp_count'), 'period' => lang('ui_lp_period'),
+        'daily' => lang('ui_lp_daily'), 'weekly' => lang('ui_lp_weekly'), 'monthly' => lang('ui_lp_monthly'),
+        'days' => lang('ui_lp_days'), 'errTitle' => lang('ui_form_errors_title'), 'failed' => lang('ui_lp_failed'),
+        'loading' => lang('ui_lp_loading'),
+    )); ?>;
+    var activeForm = null;
+
+    // Loan amount: show thousand separators while typing (100,000);
+    // the commas are removed before the amount is sent.
+    function digits(v) { return String(v || '').replace(/[^0-9]/g, ''); }
+    function fmt(v) { var d = digits(v).replace(/^0+(?=\d)/, ''); return d ? Number(d).toLocaleString('en-US') : ''; }
+    document.querySelectorAll('input[data-money]').forEach(function (el) {
+        el.value = fmt(el.value);
+        el.addEventListener('input', function () {
+            var before = el.value.length, pos = el.selectionStart;
+            el.value = fmt(el.value);
+            var p = Math.max(0, pos + (el.value.length - before));
+            try { el.setSelectionRange(p, p); } catch (e) {}
+        });
+    });
+
+    function money(n) { return 'TZS ' + Number(n).toLocaleString('en-US'); }
+    function esc(t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+    function row(label, value, cls) { return '<div class="lp-row ' + (cls || '') + '"><span>' + esc(label) + '</span><b>' + esc(value) + '</b></div>'; }
+    function every(day) { day = +day; return day === 1 ? T.daily : (day === 7 ? T.weekly : T.monthly); }
+
+    forms.forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+            if (form.dataset.confirmed === '1') return;          // already confirmed in the modal
+            e.preventDefault();
+            if (form.reportValidity && !form.reportValidity()) return;
+            activeForm = form;
+            var fd = new FormData();
+            ['category_id', 'how_loan', 'day', 'session', 'rate'].forEach(function (k) {
+                var el = form.querySelector('[name="' + k + '"]');
+                fd.append(k, el ? (k === 'how_loan' ? digits(el.value) : el.value) : '');
+            });
+            body.innerHTML = '<p>' + esc(T.loading) + '</p>';
+            confirmBtn.style.display = 'none';
+            $m.modal('show');
+            fetch(URL_, { method: 'POST', body: fd, credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    if (!d.ok) {
+                        var list = (d.errors || [T.failed]).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('');
+                        body.innerHTML = '<div class="lp-errors"><strong>' + esc(T.errTitle) + '</strong><ul>' + list + '</ul></div>';
+                        return;
+                    }
+                    body.innerHTML = '<p class="lp-sub">' + esc(T.sub) + '</p><div class="lp-rows">'
+                        + row(T.product, d.product)
+                        + row(T.amount, money(d.amount), 'big')
+                        + row(T.rate, d.rate_pct + '% (' + d.formula + ')')
+                        + row(T.interest, money(d.interest), 'big')
+                        + row(T.total, money(d.total), 'hl')
+                        + row(T.per + ' (' + every(form.querySelector('[name="day"]').value) + ')', money(d.per), 'hl')
+                        + row(T.count, d.sessions)
+                        + row(T.period, d.days + ' ' + T.days)
+                        + '</div>';
+                    confirmBtn.style.display = '';
+                })
+                .catch(function () { body.innerHTML = '<div class="lp-errors">' + esc(T.failed) + '</div>'; });
+        });
+    });
+
+    confirmBtn.addEventListener('click', function () {
+        if (!activeForm) return;
+        confirmBtn.disabled = true;
+        activeForm.dataset.confirmed = '1';
+        activeForm.querySelectorAll('input[data-money]').forEach(function (el) { el.value = digits(el.value); });
+        activeForm.submit();
+    });
+});
+</script>
 
 <?php include('incs/footer.php'); ?>
 

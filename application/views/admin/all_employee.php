@@ -23,6 +23,9 @@
                             </div> 
                         </div> 
                     <?php endif; ?>
+                    <?php if ($das = $this->session->flashdata('error')): ?>
+                    <div class="row"><div class="col-md-12"><div class="alert alert-danger"><?php echo html_escape($das); ?></div></div></div>
+                    <?php endif; ?>
             <div class="row clearfix">
                 <div class="col-lg-12">
                     <div class="card">
@@ -58,7 +61,10 @@
                                     <td><?php echo $employees->empl_name ?></td>
                                     <td><?php echo $employees->username ?></td>
                                     <td><?php echo $employees->empl_no; ?></td>
-                                    <td><?php echo $employees->blanch_name; ?></td>
+                                    <td><?php echo $employees->blanch_name; ?>
+                        <?php $z_ids = isset($zones[(int) $employees->empl_id]) ? $zones[(int) $employees->empl_id] : array();
+                        $is_zone = !empty($zone_pos) && (int) $employees->position_id === (int) $zone_pos;
+                        if ($is_zone && count($z_ids) > 1): ?><span class="badge badge-info" title="<?php echo html_escape(lang('ui_zone_title')); ?>">+<?php echo count($z_ids) - 1; ?></span><?php endif; ?></td>
                                         <td><?php echo number_format($employees->salary); ?></td>
                                         <td>
                                             <?php if ($employees->empl_status == 'open') {
@@ -88,6 +94,12 @@
                     <?php }  ?>
                    
                     <a class="dropdown-item" href="<?php echo base_url("admin/privillage/{$employees->empl_id}"); ?>"><i class="icon-key">User privillage</i></a>
+                    <?php if ($is_zone && admin_can('employee', 'zone')): ?>
+                    <a class="dropdown-item" href="#" data-toggle="modal" data-target="#zoneModal" data-zone-id="<?php echo (int) $employees->empl_id; ?>" data-zone-name="<?php echo html_escape($employees->empl_name); ?>" data-zone-home="<?php echo (int) $employees->blanch_id; ?>" data-zone-ids="<?php echo html_escape(implode(',', $z_ids)); ?>"><i class="icon-map"><?php echo lang('ui_zone_menu'); ?></i></a>
+                    <?php endif; ?>
+                    <?php if ((string) $employees->position_id !== '22' && admin_can('employee', 'transfer')): ?>
+                    <a class="dropdown-item" href="#" data-toggle="modal" data-target="#trModal" data-tr-id="<?php echo (int) $employees->empl_id; ?>" data-tr-name="<?php echo html_escape($employees->empl_name); ?>" data-tr-branch="<?php echo (int) $employees->blanch_id; ?>" data-tr-branch-name="<?php echo html_escape($employees->blanch_name); ?>"><i class="icon-shuffle"><?php echo lang('ui_tr_menu'); ?></i></a>
+                    <?php endif; ?>
                      <a class="dropdown-item" href="<?php echo base_url("admin/delete_employee/{$employees->empl_id}") ?>" onclick="return confirm('Are you sure?')"><i class="icon-trash">Delete</i></a>
                     </div>
                 </div>
@@ -223,6 +235,87 @@
     </div>
 </div>
 
+<?php if (!empty($zone_pos)): ?>
+<!-- Zone manager branches (Admin::save_zone_branches) -->
+<div class="modal fade" id="zoneModal" tabindex="-1" role="dialog" aria-labelledby="zoneTitle">
+  <div class="modal-dialog" role="document">
+    <form class="modal-content" method="post" id="zoneForm" action="">
+      <div class="modal-header">
+        <h5 class="modal-title" id="zoneTitle" style="font-weight:800"><?php echo lang('ui_zone_title'); ?>: <span id="zoneName"></span></h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted" style="margin-bottom:12px"><?php echo lang('ui_zone_hint'); ?></p>
+        <div id="zoneList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px">
+          <?php foreach ($blanch as $b): ?>
+          <label style="display:flex;gap:8px;align-items:center;border:1px solid var(--border,#e5e7eb);border-radius:8px;padding:8px 10px;margin:0;cursor:pointer">
+            <input type="checkbox" name="zone_branches[]" value="<?php echo (int) $b->blanch_id; ?>"> <span><?php echo html_escape($b->blanch_name); ?></span>
+          </label>
+          <?php endforeach; ?>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-dismiss="modal"><?php echo lang('ui_tr_close'); ?></button>
+        <button type="submit" class="btn btn-primary"><?php echo lang('ui_emp_save'); ?></button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+document.addEventListener('click', function (ev) {
+  var a = ev.target.closest('[data-zone-id]'); if (!a) return;
+  ev.preventDefault();
+  var ids = (a.getAttribute('data-zone-ids') || '').split(','), home = a.getAttribute('data-zone-home');
+  document.getElementById('zoneForm').action = <?php echo json_encode(base_url('admin/save_zone_branches/')); ?> + a.getAttribute('data-zone-id');
+  document.getElementById('zoneName').textContent = a.getAttribute('data-zone-name');
+  document.querySelectorAll('#zoneList input').forEach(function (c) {
+    c.checked = c.value === home || ids.indexOf(c.value) !== -1;
+    c.disabled = c.value === home; // their own branch always stays
+  });
+});
+document.getElementById('zoneForm').addEventListener('submit', function (ev) {
+  if (document.querySelectorAll('#zoneList input:checked').length < 2) { ev.preventDefault(); alert(<?php echo json_encode(lang('ui_zone_err_min')); ?>); }
+});
+</script>
+<?php endif; ?>
+<!-- Transfer an officer to another branch (Admin::transfer_employee_branch) -->
+<div class="modal fade" id="trModal" tabindex="-1" role="dialog" aria-labelledby="trTitle">
+  <div class="modal-dialog" role="document">
+    <form class="modal-content" method="post" id="trForm" action="">
+      <div class="modal-header">
+        <h5 class="modal-title" id="trTitle" style="font-weight:800"><?php echo lang('ui_tr_title'); ?>: <span id="trName"></span></h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+      </div>
+      <div class="modal-body">
+        <p style="margin-bottom:14px"><?php echo lang('ui_tr_current'); ?>: <b id="trCurrent"></b></p>
+        <label for="trBranch" style="font-weight:700"><?php echo lang('ui_tr_to'); ?></label>
+        <select name="blanch_id" id="trBranch" class="form-control" required style="height:46px;border-radius:8px">
+          <option value=""><?php echo lang('ui_tr_select'); ?></option>
+          <?php foreach ($blanch as $b): ?>
+            <option value="<?php echo (int) $b->blanch_id; ?>"><?php echo html_escape($b->blanch_name); ?></option>
+          <?php endforeach; ?>
+        </select>
+        <small class="text-muted d-block" style="margin-top:10px"><?php echo lang('ui_tr_note'); ?></small>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-dismiss="modal"><?php echo lang('ui_tr_close'); ?></button>
+        <button type="submit" class="btn btn-primary"><?php echo lang('ui_tr_submit'); ?></button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+document.addEventListener('click', function (ev) {
+  var a = ev.target.closest('[data-tr-id]'); if (!a) return;
+  ev.preventDefault();
+  var cur = a.getAttribute('data-tr-branch'), sel = document.getElementById('trBranch');
+  document.getElementById('trForm').action = <?php echo json_encode(base_url('admin/transfer_employee_branch/')); ?> + a.getAttribute('data-tr-id');
+  document.getElementById('trName').textContent = a.getAttribute('data-tr-name');
+  document.getElementById('trCurrent').textContent = a.getAttribute('data-tr-branch-name');
+  sel.value = '';
+  Array.prototype.forEach.call(sel.options, function (o) { o.disabled = o.value === cur; o.hidden = o.value === cur; });
+});
+</script>
 <?php include('incs/footer.php'); ?>
 
 

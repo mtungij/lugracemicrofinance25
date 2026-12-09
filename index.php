@@ -53,6 +53,38 @@
  *
  * NOTE: If you change these, also change the error_reporting() code below
  */
+/*
+ *---------------------------------------------------------------
+ * .env (secrets kept out of git: gowa credentials, tokens...)
+ *---------------------------------------------------------------
+ * KEY=value per line, # comments, optional quotes. Real environment
+ * variables (Apache SetEnv, shell) win over the file.
+ */
+	if (is_readable(__DIR__ . '/.env')) {
+		$env_from_file = array();
+		foreach (file(__DIR__ . '/.env', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $env_line) {
+			$env_line = trim($env_line);
+			if ($env_line === '' || $env_line[0] === '#' || strpos($env_line, '=') === FALSE) { continue; }
+			list($env_key, $env_val) = array_map('trim', explode('=', $env_line, 2));
+			if (preg_match('/^export\s+/', $env_key)) { $env_key = trim(substr($env_key, 7)); }
+			if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $env_key) || (getenv($env_key) !== FALSE && !isset($env_from_file[$env_key]))) { continue; }
+			$env_from_file[$env_key] = TRUE;
+			if (preg_match('/^(["\'])(.*)\1(\s+#.*)?$/', $env_val, $env_m)) {
+				$env_val = $env_m[2]; // quoted: keep inner text as-is (may contain # or spaces)
+			} else {
+				$env_val = preg_replace('/\s+#.*$/', '', $env_val); // trailing comment
+			}
+			putenv($env_key . '=' . $env_val);
+			$_ENV[$env_key] = $_SERVER[$env_key] = $env_val;
+		}
+		unset($env_line, $env_key, $env_val, $env_from_file, $env_m);
+	}
+
+	// Tanzania time (EAT, UTC+3) for every date(), schedules and subscription due dates.
+	$app_tz = getenv('APP_TIMEZONE') ?: 'Africa/Dar_es_salaam';
+	date_default_timezone_set(in_array($app_tz, timezone_identifiers_list(), TRUE) ? $app_tz : 'Africa/Dar_es_salaam');
+	unset($app_tz);
+
 	define('ENVIRONMENT', isset($_SERVER['CI_ENV']) ? $_SERVER['CI_ENV'] : 'development');
 
 /*

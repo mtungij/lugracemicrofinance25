@@ -1,303 +1,225 @@
 <?php include('incs/header.php'); ?>
 <?php include('incs/nav.php'); ?>
 <?php include('incs/side.php'); ?>
+<?php
+$cust_id = (int) $customer->customer_id;
+$cust_name = trim("{$customer->f_name} {$customer->m_name} {$customer->l_name}");
+$photo = !empty($customer->passport) ? base_url($customer->passport) : '';
+?>
+<style>
+    .ph-title { font-size: 30px; font-weight: 800; color: var(--text); margin: 0; }
+    .ph-subtitle { color: var(--muted); margin: 4px 0 22px; font-size: 15px; }
+    .ph-card { padding: 34px 24px 28px !important; text-align: center; }
+    .ph-frame { width: 230px; height: 230px; margin: 0 auto 18px; border-radius: 50%; position: relative;
+        background: var(--surface-2); border: 4px solid var(--primary-soft); overflow: hidden;
+        display: flex; align-items: center; justify-content: center; color: var(--muted); }
+    .ph-frame img { width: 100%; height: 100%; object-fit: cover; }
+    .ph-frame .ph-empty .ui-icon { width: 72px; height: 72px; opacity: .45; }
+    .ph-frame.has-photo { border-color: var(--primary); }
+    .ph-status { font-size: 14px; color: var(--muted); margin-bottom: 22px; min-height: 20px; }
+    .ph-status.ok { color: #16a34a; font-weight: 600; }
+    .ph-status.err { color: #dc2626; font-weight: 600; }
+    .ph-buttons { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .ph-btn { display: inline-flex; align-items: center; gap: 10px; height: 54px; padding: 0 26px; border-radius: 14px;
+        font-weight: 600; font-size: 16px; border: 0; cursor: pointer; }
+    .ph-btn .ui-icon { width: 22px; height: 22px; }
+    .ph-btn.primary { background: var(--primary-grad); color: #fff; box-shadow: 0 8px 20px rgba(8,145,178,.35); }
+    .ph-btn.soft { background: var(--primary-soft); color: var(--primary-soft-text); }
+    .ph-actions { border-top: 1px solid var(--border); margin-top: 28px; padding-top: 22px;
+        display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .ph-actions .btn { height: 46px; min-width: 110px; font-weight: 600; }
+    .ph-input { display: none; }
 
-<style type="text/css">
-    img{
-        display: block;
-        max-width: 100%;
-    }
-    .preview{
-    overflow: hidden;
-    width: 160px;
-    height: 160px;
-    margin: 10px;
-    border: 1 px solid red;
-    }
+    /* camera + crop modals */
+    .ph-modal .modal-content { overflow: hidden; }
+    .ph-video-wrap { position: relative; background: #000; border-radius: 12px; overflow: hidden; aspect-ratio: 1 / 1; }
+    .ph-video-wrap video { width: 100%; height: 100%; object-fit: cover; }
+    .ph-video-wrap video.mirror { transform: scaleX(-1); }
+    .ph-video-wrap .ph-guide { position: absolute; inset: 12%; border: 3px dashed rgba(255,255,255,.7); border-radius: 50%; pointer-events: none; }
+    .ph-cam-bar { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; }
+    .ph-shutter { width: 70px; height: 70px; border-radius: 50%; border: 5px solid var(--primary-soft);
+        background: var(--primary-grad); cursor: pointer; }
+    .ph-round { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--border);
+        background: var(--surface); color: var(--text); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+    .ph-round .ui-icon { width: 20px; height: 20px; }
+    .ph-crop-wrap { max-height: 60vh; }
+    .ph-crop-wrap img { display: block; max-width: 100%; }
+#btnFinish.disabled { pointer-events: auto; cursor: not-allowed; opacity: .55; }
 </style>
 
 <div id="main-content">
-<div class="container-fluid">
-<div class="block-header">
-<div class="row">
-<div class="col-lg-6 col-md-8 col-sm-12">
-    <ul class="breadcrumb">
-        <li class="breadcrumb-item"><a href="<?php echo base_url("oficer/index"); ?>"><i class="icon-home"></i></a></li>                            
-        <li class="breadcrumb-item active">Picha ya Mteja</li>
-    </ul>
-</div>            
+    <div class="container-fluid">
+        <h1 class="ph-title"><?php echo lang('ui_photo_title'); ?></h1>
+        <p class="ph-subtitle"><?php echo lang('ui_photo_sub'); ?> &mdash; <strong><?php echo htmlspecialchars($cust_name); ?></strong></p>
 
-</div>
-</div>
-<?php if ($das = $this->session->flashdata('massage')): ?> 
-<div class="row"> 
-    <div class="col-md-12"> 
-        <div class="alert alert-dismisible alert-success"> <a href="" class="close">&times;</a> 
-                <?php echo $das;?> </div> 
-        </div> 
-    </div> 
-<?php endif; ?>
- <?php if ($das = $this->session->flashdata('error')): ?> 
-<div class="row"> 
-    <div class="col-md-12"> 
-        <div class="alert alert-dismisible alert-danger"> <a href="" class="close">&times;</a> 
-                <?php echo $das;?> </div> 
-        </div> 
-    </div> 
-<?php endif; ?>
-<div class="row clearfix">
-<div class="col-md-12">
-<div class="card">
-    <div class="header">
-        <h2>Customer Passport</h2>
-    </div>
-    <div class="body">
-        <?php //echo form_open("admin/update_customerID/{$data_customer->customer_id}") ?>
-        <div class="row">
+        <div class="card ph-card">
+            <div class="ph-frame <?php echo $photo ? 'has-photo' : ''; ?>" id="phFrame">
+                <?php if ($photo): ?>
+                    <img src="<?php echo $photo; ?>" alt="" id="phImg">
+                <?php else: ?>
+                    <span class="ph-empty"><?php echo ui_icon('users'); ?></span>
+                <?php endif; ?>
+            </div>
+            <div class="ph-status" id="phStatus"><?php echo $photo ? lang('ui_photo_saved_hint') : lang('ui_photo_none'); ?></div>
 
-          <div class="col-lg-6 col-6">
-         <div class="profile-image">
-        <br><br>
-        <span>Upload Passport</span>
-    <form  method="POST" enctype="multipart/form-data">
-    <input type="file" class="image form-control" name="image">
-    <input type="hidden" value="<?php echo $customer->customer_id; ?>" name="id" id="id">
-    </form> 
-                                    
-<div class="modal fade" id="modal" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
-  <div class="modal-dialog" role="document">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="exampleModalLabel"></h5>
-        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-          <span aria-hidden="true">&times;</span>
-        </button>
-      </div>
-      <div class="modal-body">
-        <div class="img-container">
-            <div class="row">
-                <div class="col-md-6 col-6">
-                    <img id="image">
-                </div>
-            
-            <div class="col-md-6 col-6">
-                <div class="preview"></div>
-                </div>
-                </div>
-            
+            <div class="ph-buttons">
+                <button type="button" class="ph-btn primary" id="btnCamera"><?php echo ui_icon('camera'); ?> <?php echo lang('ui_photo_take'); ?></button>
+                <button type="button" class="ph-btn soft" id="btnFile"><?php echo ui_icon('image'); ?> <?php echo lang('ui_photo_choose'); ?></button>
+            </div>
+            <!-- Phones: "capture" opens the camera app directly. -->
+            <input type="file" class="ph-input" id="cameraInput" accept="image/*" capture="user">
+            <input type="file" class="ph-input" id="fileInput" accept="image/*">
+
+            <div class="ph-actions">
+                <a href="<?php echo base_url('oficer/customer_extra/' . $cust_id); ?>" class="btn btn-default">&larr; <?php echo lang('ui_back'); ?></a>
+                <a href="<?php echo base_url('oficer/customer_profile/' . $cust_id); ?>" class="btn btn-primary<?php echo $photo ? '' : ' disabled'; ?>" id="btnFinish" aria-disabled="<?php echo $photo ? 'false' : 'true'; ?>"><?php echo lang('ui_finish'); ?></a>
+            </div>
         </div>
-      </div>
-      <div class="modal-footer">
-        <!-- <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button> -->
-        <button type="button" class="btn btn-primary" id="crop">Crop</button>
-      </div>
     </div>
-  </div>
 </div>
 
-                                      </div>
+<!-- Live camera (desktop / webcam) -->
+<div class="modal fade ph-modal" id="camModal" tabindex="-1" role="dialog" aria-hidden="true" data-backdrop="static">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><?php echo lang('ui_photo_take'); ?></h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
             </div>
-                <div class="col-lg-6 col-6">
-                
-         <div class="profile-image">
-         <?php if ($customer->passport == TRUE) {
-          ?>
-           <img src="<?php echo base_url().$customer->passport; ?>" class="img-thumbnail" alt="customer image" style="width: 160px;height: 160px;">
-          <?php }else{ ?> 
-            <img src="<?php echo base_url().'assets/img/male.jpeg'; ?>" class="img-thumbnail" alt="customer image" style="width: 160px;height: 160px;">
-            <?php } ?>
-          </div>
+            <div class="modal-body">
+                <div class="ph-video-wrap">
+                    <video id="phVideo" autoplay playsinline muted class="mirror"></video>
+                    <div class="ph-guide"></div>
+                </div>
+                <div class="ph-cam-bar">
+                    <button type="button" class="ph-round" data-dismiss="modal" title="<?php echo lang('ui_cancel'); ?>">&times;</button>
+                    <button type="button" class="ph-shutter" id="btnShutter" title="<?php echo lang('ui_photo_capture'); ?>"></button>
+                    <button type="button" class="ph-round" id="btnSwitch" title="<?php echo lang('ui_photo_switch'); ?>"><?php echo ui_icon('refresh'); ?></button>
+                </div>
             </div>
-            <br>
-            </div>
-            <input type="hidden" name="customer_id" value="<?php echo $customer->customer_id; ?>">
         </div>
-            <div class="text-center">
-           <!--  <button type="submit" class="btn btn-primary"><i class="icon-pencil">Save</i></button> -->
-            <a href="<?php echo base_url("oficer/customer_profile/{$customer->customer_id}") ?>" class="btn btn-primary btn-elevate btn-pill">Finish</a>
-            </div>
-        
-        <?php //echo form_close();  ?>
     </div>
 </div>
-</div>
 
-</div>
-</div>
-</div>
+<!-- Crop -->
+<div class="modal fade ph-modal" id="cropModal" tabindex="-1" role="dialog" aria-hidden="true" data-backdrop="static">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><?php echo lang('ui_photo_crop'); ?></h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="ph-crop-wrap"><img id="cropImg" alt=""></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" id="btnRetake"><?php echo lang('ui_photo_retake'); ?></button>
+                <button type="button" class="btn btn-primary" id="btnSave"><?php echo lang('ui_save'); ?></button>
+            </div>
+        </div>
+    </div>
 </div>
 
 <?php include('incs/footer.php'); ?>
 
-
 <script>
-function getDate(data){
-let now = new Date();
-let bod = (new Date(data));
+(function () {
+    var SAVE_URL = <?php echo json_encode(base_url('oficer/save_customer_photo/' . $cust_id)); ?>;
+    var T = <?php echo json_encode([
+        'required' => lang('ui_photo_required'), 'saving' => lang('ui_photo_saving'), 'saved' => lang('ui_photo_saved'),
+        'failed' => lang('ui_photo_save_failed'), 'noCamera' => lang('ui_photo_no_camera'),
+    ]); ?>;
 
-let age = now.getFullYear() - bod.getFullYear();
-let _age = document.querySelector("#age");
-_age.value = age;
-//alert(age)
-}
-</script>
+    var isPhone = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    var canLive = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && window.isSecureContext;
 
+    var $cam = $('#camModal'), $crop = $('#cropModal');
+    var video = document.getElementById('phVideo');
+    var cropImg = document.getElementById('cropImg');
+    var statusEl = document.getElementById('phStatus');
+    var stream = null, facing = 'user', cropper = null, lastSource = 'camera';
 
-<script>
-$(document).ready(function(){
-$('#blanch').change(function(){
-var blanch_id = $('#blanch').val();
-//alert(blanch_id)
-if(blanch_id != ''){
+    function setStatus(text, cls) { statusEl.textContent = text; statusEl.className = 'ph-status' + (cls ? ' ' + cls : ''); }
 
-$.ajax({
-url:"<?php echo base_url(); ?>admin/fetch_employee_blanch",
-method:"POST",
-data:{blanch_id:blanch_id},
-success:function(data)
-{
-$('#empl').html(data);
-//$('#district').html('<option value="">All</option>');
-}
-});
-}
-else
-{
-$('#empl').html('<option value="">Select Employee</option>');
-//$('#district').html('<option value="">All</option>');
-}
-});
+    function stopStream() {
+        if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+    }
+    function startStream() {
+        stopStream();
+        return navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false })
+            .then(function (s) { stream = s; video.srcObject = s; video.classList.toggle('mirror', facing === 'user'); });
+    }
 
+    // Take photo: phones -> native camera app; desktop -> live webcam; fallback -> file picker.
+    $('#btnCamera').on('click', function () {
+        lastSource = 'camera';
+        if (isPhone || !canLive) { document.getElementById('cameraInput').click(); return; }
+        startStream().then(function () { $cam.modal('show'); })
+            .catch(function () { setStatus(T.noCamera, 'err'); document.getElementById('fileInput').click(); });
+    });
+    $('#btnFile').on('click', function () { lastSource = 'file'; document.getElementById('fileInput').click(); });
 
+    $('#btnSwitch').on('click', function () {
+        facing = (facing === 'user') ? 'environment' : 'user';
+        startStream().catch(function () { facing = 'user'; startStream(); });
+    });
+    $cam.on('hidden.bs.modal', stopStream);
 
-// $('#customer').change(function(){
-// var customer_id = $('#customer').val();
-//  //alert(customer_id)
-// if(customer_id != '')
-// {
-// $.ajax({
-// url:"<?php echo base_url(); ?>admin/fetch_data_vipimioData",
-// method:"POST",
-// data:{customer_id:customer_id},
-// success:function(data)
-// {
-// $('#loan').html(data);
-// //$('#malipo_name').html('<option value="">select center</option>');
-// }
-// });
-// }
-// else
-// {
-// $('#loan').html('<option value="">Select Active loan</option>');
-// //$('#malipo_name').html('<option value="">chagua vipimio</option>');
-// }
-// });
-
-// $('#social').change(function(){
-//  var district_id = $('#social').val();
-//  if(district_id != '')
-//  {
-//   $.ajax({
-//    url:"<?php echo base_url(); ?>user/fetch_data_malipo",
-//    method:"POST",
-//    data:{district_id:district_id},
-//    success:function(data)
-//    {
-//     $('#malipo_name').html(data);
-//     //$('#malipo').html('<option value="">chagua malipo</option>');
-//    }
-//   });
-//  }
-//  else
-//  {
-//   //$('#vipimio').html('<option value="">chagua vipimio</option>');
-//   $('#malipo_name').html('<option value="">chagua vipimio</option>');
-//  }
-// });
-
-
-});
-</script>
-
-
-  <script>
-    var  bs_modal = $('#modal');
-    var  image = document.getElementById('image');
-    var id = document.getElementById('id').value;
-    var  cropper,reader,file;
-
-    $("body").on("change",".image",function(e){
-      var files = e.target.files;
-      var done = function (url){
-        image.src = url;
-        bs_modal.modal('show');
-      };
-
-      if (files && files.length > 0) {
-         file = files[0];
-         if (URL) {
-            done(URL.createObjectURL(file));
-         }else if(FileReader){
-          reader = new FileReader();
-          reader.onload = function (e){
-            done(reader.result);
-          };
-          reader.readAsDataURL(file);
-         }
-      }
-
-    
+    $('#btnShutter').on('click', function () {
+        var c = document.createElement('canvas');
+        c.width = video.videoWidth; c.height = video.videoHeight;
+        var ctx = c.getContext('2d');
+        if (facing === 'user') { ctx.translate(c.width, 0); ctx.scale(-1, 1); }   // save as seen (un-mirrored selfie)
+        ctx.drawImage(video, 0, 0);
+        $cam.modal('hide');
+        openCrop(c.toDataURL('image/jpeg', 0.92));
     });
 
-    bs_modal.on('shown.bs.modal',function(){
-        cropper = new Cropper(image,{
-            aspectRatio: 1,
-            viewMode : 3,
-            preview: '.preview'
-            });
-
-
-        }).on('hidden.bs.modal',function(){
-            cropper.destroy();
-            cropper = null;
-        });
-
-        $("#crop").click(function(){
-            canvas = cropper.getCroppedCanvas({
-                width: 160,
-                height : 160,
-
-            });
-            
-
-        canvas.toBlob(function(blob){
-            url = URL.createObjectURL(blob);
-            var reader = new FileReader();
-            reader.readAsDataURL(blob);
-        reader.onload = function(){
-            var base64data = reader.result;
-              //alert(id);
-            $.ajax({
-                type:"POST",
-                //dataType:"json",
-                url:"<?php echo base_url(); ?>oficer/update_customerID",
-                data:{image:base64data,id:id},
-                success: function(data){
-                    //image.val('')
-                 bs_modal.modal('hide');
-                 alert(data);
-                 location.reload();
-                }
-            });
-
-            };
-
-        });
+    $('#cameraInput, #fileInput').on('change', function () {
+        var f = this.files && this.files[0];
+        this.value = '';
+        if (!f) return;
+        openCrop(URL.createObjectURL(f));
     });
-        
-        
-        
-    
-  </script>
 
+    function openCrop(src) {
+        cropImg.src = src;
+        $crop.modal('show');
+    }
+    $crop.on('shown.bs.modal', function () {
+        cropper = new Cropper(cropImg, { aspectRatio: 1, viewMode: 1, autoCropArea: 0.9, dragMode: 'move' });
+    }).on('hidden.bs.modal', function () {
+        if (cropper) { cropper.destroy(); cropper = null; }
+    });
+    $('#btnRetake').on('click', function () {
+        $crop.modal('hide');
+        setTimeout(function () { (lastSource === 'file' ? $('#btnFile') : $('#btnCamera')).trigger('click'); }, 350);
+    });
 
+    // A passport photo is required before the officer can finish.
+    $('#btnFinish').on('click', function (e) {
+        if ($(this).hasClass('disabled')) { e.preventDefault(); setStatus(T.required, 'err'); }
+    });
+
+    $('#btnSave').on('click', function () {
+        if (!cropper) return;
+        var btn = this; btn.disabled = true;
+        var data = cropper.getCroppedCanvas({ width: 600, height: 600, fillColor: '#fff' }).toDataURL('image/jpeg', 0.9);
+        setStatus(T.saving);
+        var fd = new FormData(); fd.append('image', data);
+        fetch(SAVE_URL, { method: 'POST', body: fd, credentials: 'same-origin' })
+            .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+            .then(function (res) {
+                btn.disabled = false;
+                if (!res.ok) { setStatus(res.error || T.failed, 'err'); return; }
+                $crop.modal('hide');
+                var frame = document.getElementById('phFrame');
+                frame.innerHTML = '<img id="phImg" alt="" src="' + res.url + '?t=' + Date.now() + '">';
+                frame.classList.add('has-photo');
+                setStatus(T.saved, 'ok');
+                $('#btnFinish').removeClass('disabled').attr('aria-disabled', 'false');
+            })
+            .catch(function () { btn.disabled = false; setStatus(T.failed, 'err'); });
+    });
+})();
+</script>

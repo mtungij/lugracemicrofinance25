@@ -119,7 +119,8 @@ public function insert_position($data){
 }
 
 public function get_position(){
-	$pos = $this->db->query("SELECT * FROM tbl_position");
+	// Closed positions are no longer offered.
+	$pos = $this->db->query("SELECT * FROM tbl_position WHERE position_status = 'open' ORDER BY position_id");
 	 return $pos->result();
 }
 
@@ -327,7 +328,7 @@ public function get_allcutomer($comp_id){
 
 
 	public function get_customer_profileData($customer_id){
-		$customer = $this->db->query("SELECT c.customer_id,c.f_name,c.l_name,c.m_name,c.phone_no,c.phone_no,r.region_id,r.region_name,sb.passport,sb.signature,b.blanch_id,b.blanch_name,c.date_birth,c.age,c.district,c.ward,c.street,e.empl_id,e.empl_name,c.empl_id,c.gender FROM tbl_customer c  LEFT JOIN tbl_sub_customer sb  ON sb.customer_id = c.customer_id LEFT JOIN tbl_region r ON r.region_id = c.region_id LEFT JOIN tbl_blanch b ON b.blanch_id = c.blanch_id LEFT JOIN tbl_account_type ac ON ac.account_id = sb.account_id LEFT JOIN tbl_employee e ON e.empl_id = c.empl_id WHERE c.customer_id = '$customer_id'");
+		$customer = $this->db->query("SELECT c.customer_id,c.f_name,c.l_name,c.m_name,c.phone_no,c.phone_no,r.region_id,r.region_name,sb.passport,sb.signature,b.blanch_id,b.blanch_name,c.date_birth,c.age,c.district,c.ward,c.street,e.empl_id,e.empl_name,c.empl_id,c.gender,c.customer_status,c.reg_date FROM tbl_customer c  LEFT JOIN tbl_sub_customer sb  ON sb.customer_id = c.customer_id LEFT JOIN tbl_region r ON r.region_id = c.region_id LEFT JOIN tbl_blanch b ON b.blanch_id = c.blanch_id LEFT JOIN tbl_account_type ac ON ac.account_id = sb.account_id LEFT JOIN tbl_employee e ON e.empl_id = c.empl_id WHERE c.customer_id = '$customer_id'");
 		   return $customer->row();
 	}
 
@@ -357,7 +358,7 @@ public function get_allcutomer($comp_id){
 
 
 	  public function search_CustomerID($customer_id,$comp_id){
-        	$data = $this->db->query("SELECT c.customer_id,c.comp_id,c.blanch_id,c.empl_id,c.customer_code,c.f_name,c.m_name,c.l_name,c.gender,c.date_birth,c.phone_no,e.empl_name,b.blanch_name,c.district,c.ward,c.street,sc.passport FROM tbl_customer c LEFT JOIN tbl_sub_customer sc ON sc.customer_id = c.customer_id LEFT JOIN tbl_blanch b ON b.blanch_id = c.blanch_id LEFT JOIN tbl_account_type at ON at.account_id = sc.account_id LEFT JOIN tbl_company ca ON ca.comp_id = c.comp_id LEFT JOIN tbl_employee e ON e.empl_id = c.empl_id WHERE c.customer_id = '$customer_id' AND c.comp_id = '$comp_id'");
+        	$data = $this->db->query("SELECT c.customer_id,c.comp_id,c.blanch_id,c.empl_id,c.customer_code,c.f_name,c.m_name,c.l_name,c.gender,c.date_birth,c.phone_no,e.empl_name,b.blanch_name,c.district,c.ward,c.street,sc.passport,c.customer_status,c.reg_date FROM tbl_customer c LEFT JOIN tbl_sub_customer sc ON sc.customer_id = c.customer_id LEFT JOIN tbl_blanch b ON b.blanch_id = c.blanch_id LEFT JOIN tbl_account_type at ON at.account_id = sc.account_id LEFT JOIN tbl_company ca ON ca.comp_id = c.comp_id LEFT JOIN tbl_employee e ON e.empl_id = c.empl_id WHERE c.customer_id = '$customer_id' AND c.comp_id = '$comp_id'");
         	return $data->row();
         }
 
@@ -665,7 +666,7 @@ public function get_allcutomer($comp_id){
 
 
      public function get_loan_active_customer($customer_id){
-     	$data = $this->db->query("SELECT l.loan_id,l.loan_int,l.restration,l.customer_id,l.day,l.session,ot.loan_stat_date,ot.loan_end_date,l.loan_status,l.loan_code FROM tbl_loans l LEFT JOIN tbl_outstand ot ON ot.loan_id = l.loan_id  WHERE l.customer_id = '$customer_id' ORDER BY l.loan_id DESC LIMIT 1");
+     	$data = $this->db->query("SELECT l.loan_id,l.loan_int,l.how_loan,l.restration,l.customer_id,l.day,l.session,ot.loan_stat_date,ot.loan_end_date,l.loan_status,l.loan_code FROM tbl_loans l LEFT JOIN tbl_outstand ot ON ot.loan_id = l.loan_id  WHERE l.customer_id = '$customer_id' ORDER BY l.loan_id DESC LIMIT 1");
      	return $data->row();
      }
 
@@ -1315,7 +1316,25 @@ public function get_guarator_data($customer_id, $comp_id) {
 
 	public function get_employee_data($empl_id){
 		$empl = $this->db->query("SELECT * FROM tbl_employee WHERE empl_id = '$empl_id' LIMIT 1");
-	   return $empl->row();
+	   return $this->zone_current_branch($empl->row(), false);
+	}
+
+	/**
+	 * A logged-in zone manager works on the branch they picked (session), not
+	 * the branch on their employee record. The officer panel reads the branch
+	 * from these rows, so the picked branch is put in them here.
+	 */
+	private function zone_current_branch($row, $with_branch_fields) {
+		if (!$row || !isset($row->empl_id, $row->position_id) || !function_exists('zone_is_manager_position')) { return $row; }
+		if ((int) $row->empl_id !== (int) $this->session->userdata('empl_id') || !zone_is_manager_position($row->position_id)) { return $row; }
+		$cur = (int) $this->session->userdata('blanch_id');
+		if (!$cur || $cur === (int) $row->blanch_id || !in_array($cur, zone_branch_ids($row->empl_id, $row->comp_id), true)) { return $row; }
+		$row->blanch_id = $cur;
+		if ($with_branch_fields) {
+			$b = $this->db->where(array('blanch_id' => $cur, 'comp_id' => (int) $row->comp_id))->get('tbl_blanch')->row();
+			if ($b) { foreach ($b as $k => $v) { if ($k !== 'comp_id') { $row->$k = $v; } } }
+		}
+		return $row;
 	}
 
 	public function get_sponser($customer_id){
@@ -1537,7 +1556,7 @@ public function get_guarator_data($customer_id, $comp_id) {
 
 	public function get_manager_data($empl_id){
 		$data = $this->db->query("SELECT * FROM tbl_employee e JOIN tbl_company c ON c.comp_id = e.comp_id LEFT JOIN tbl_blanch b ON b.blanch_id = e.blanch_id WHERE empl_id = '$empl_id' LIMIT 1");
-		  return $data->row();
+		  return $this->zone_current_branch($data->row(), true);
 	}
 
 
@@ -1589,7 +1608,7 @@ public function update_account($account_id,$data){
  }
 
 public function get_search_dataCustomer($customer_id){
- 	$data = $this->db->query("SELECT c.customer_id,c.f_name,c.m_name,c.l_name,c.phone_no,e.empl_id,e.empl_name,b.blanch_id,b.blanch_name,c.district,c.ward,c.street,c.comp_id,sc.passport FROM tbl_customer c LEFT JOIN tbl_sub_customer sc ON sc.customer_id = c.customer_id LEFT JOIN tbl_account_type at ON at.account_id = sc.account_id  LEFT JOIN tbl_blanch b ON b.blanch_id = c.blanch_id LEFT JOIN tbl_employee e ON e.empl_id = c.empl_id WHERE c.customer_id = '$customer_id'");
+ 	$data = $this->db->query("SELECT c.customer_id,c.f_name,c.m_name,c.l_name,c.phone_no,e.empl_id,e.empl_name,b.blanch_id,b.blanch_name,c.district,c.ward,c.street,c.comp_id,sc.passport,c.customer_status,c.reg_date FROM tbl_customer c LEFT JOIN tbl_sub_customer sc ON sc.customer_id = c.customer_id LEFT JOIN tbl_account_type at ON at.account_id = sc.account_id  LEFT JOIN tbl_blanch b ON b.blanch_id = c.blanch_id LEFT JOIN tbl_employee e ON e.empl_id = c.empl_id WHERE c.customer_id = '$customer_id'");
  	return $data->row();
  }
 
@@ -2268,6 +2287,288 @@ public function update_password_data($comp_id, $userdata)
     }
 
 
+
+    /**
+     * Today's expected collection: active loans whose next instalment (date_show)
+     * falls today and has not yet been paid (dep_status = 'open').
+     * Same rule as the "Today Receivable" lists (get_today_recevable_loan / ...loanBlanch).
+     * Returns object: customers (distinct), loans, amount (sum of instalments).
+     */
+    public function get_today_expected_collection($comp_id, $blanch_id = null){
+    	$this->db->select('COUNT(DISTINCT customer_id) AS customers, COUNT(*) AS loans, COALESCE(SUM(restration),0) AS amount', false)
+    		->from('tbl_loans')
+    		->where('comp_id', $comp_id)
+    		->where('loan_status', 'withdrawal')
+    		->where('dep_status', 'open')
+    		->where('date_show', date('Y-m-d'));
+    	if ($blanch_id !== null) {          // officer view: own branch only
+    		$this->db->where('blanch_id', $blanch_id);
+    	}
+    	return $this->db->get()->row();
+    }
+
+    /**
+     * Upcoming loan deadlines: active loans whose final end date
+     * (tbl_outstand.loan_end_date, set at disbursement) falls between today
+     * and today + $days. Includes amount paid so far and remaining balance.
+     * Pass $blanch_id to limit to one branch. Ordered by nearest deadline first.
+     */
+    public function get_upcoming_loan_deadlines($comp_id, $days = 7, $blanch_id = null){
+    	$today = date('Y-m-d');
+    	$until = date('Y-m-d', strtotime("+{$days} days"));
+    	$sql = "SELECT l.loan_id, l.customer_id, l.loan_aprove, l.loan_int, l.restration, l.day,
+    	               c.f_name, c.m_name, c.l_name, c.phone_no, b.blanch_name, e.empl_name,
+    	               o.end_date,
+    	               DATEDIFF(o.end_date, ?) AS days_left,
+    	               COALESCE(d.paid, 0) AS paid,
+    	               l.loan_int - COALESCE(d.paid, 0) AS balance
+    	        FROM tbl_loans l
+    	        JOIN (SELECT loan_id, MAX(LEFT(loan_end_date, 10)) AS end_date
+    	              FROM tbl_outstand WHERE comp_id = ? GROUP BY loan_id) o ON o.loan_id = l.loan_id
+    	        LEFT JOIN (SELECT loan_id, SUM(depost) AS paid
+    	              FROM tbl_depost WHERE comp_id = ? GROUP BY loan_id) d ON d.loan_id = l.loan_id
+    	        LEFT JOIN tbl_customer c ON c.customer_id = l.customer_id
+    	        LEFT JOIN tbl_blanch b ON b.blanch_id = l.blanch_id
+    	        LEFT JOIN tbl_employee e ON e.empl_id = l.empl_id
+    	        WHERE l.comp_id = ? AND l.loan_status = 'withdrawal'
+    	          AND o.end_date BETWEEN ? AND ?";
+    	$params = [$today, $comp_id, $comp_id, $comp_id, $today, $until];
+    	if ($blanch_id !== null) {          // officer view: own branch only
+    		$sql .= " AND l.blanch_id = ?";
+    		$params[] = $blanch_id;
+    	}
+    	$sql .= " ORDER BY o.end_date ASC, c.f_name ASC";
+    	return $this->db->query($sql, $params)->result();
+    }
+
+    /**
+     * Finished, not borrowed again: customers who completed a loan within the
+     * last $days days and have not been given another loan since.
+     *
+     * - "Finished on" = date of the last repayment on a loan with status 'done'
+     *   (tbl_loans has no completion-date column).
+     * - Excluded if the customer has any loan that is approved, disbursed,
+     *   running (withdrawal) or in default (out).
+     * - `pending` > 0 means the customer has a new application waiting (status 'open').
+     * One row per customer (their most recently finished loan).
+     */
+    public function get_finished_not_reborrowed($comp_id, $days = 14, $blanch_id = null){
+    	$today = date('Y-m-d');
+    	$from  = date('Y-m-d', strtotime("-{$days} days"));
+    	$sql = "SELECT l.loan_id, l.customer_id, l.loan_aprove, l.loan_int,
+    	               c.f_name, c.m_name, c.l_name, c.phone_no, b.blanch_name, e.empl_name,
+    	               f.finished_on,
+    	               DATEDIFF(?, f.finished_on) AS days_ago,
+    	               (SELECT COUNT(*) FROM tbl_loans p
+    	                 WHERE p.customer_id = l.customer_id AND p.loan_status = 'open') AS pending
+    	        FROM (SELECT d.loan_id, MAX(d.depost_day) AS finished_on
+    	              FROM tbl_depost d
+    	              JOIN tbl_loans dl ON dl.loan_id = d.loan_id
+    	              WHERE dl.comp_id = ? AND dl.loan_status = 'done'
+    	              GROUP BY d.loan_id) f
+    	        JOIN tbl_loans l ON l.loan_id = f.loan_id
+    	        LEFT JOIN tbl_customer c ON c.customer_id = l.customer_id
+    	        LEFT JOIN tbl_blanch b ON b.blanch_id = l.blanch_id
+    	        LEFT JOIN tbl_employee e ON e.empl_id = l.empl_id
+    	        WHERE f.finished_on BETWEEN ? AND ?
+    	          AND NOT EXISTS (SELECT 1 FROM tbl_loans x
+    	                          WHERE x.customer_id = l.customer_id
+    	                            AND x.loan_status IN ('aproved', 'disbarsed', 'withdrawal', 'out'))";
+    	$params = [$today, $comp_id, $from, $today];
+    	if ($blanch_id !== null) {          // officer view: own branch only
+    		$sql .= " AND l.blanch_id = ?";
+    		$params[] = $blanch_id;
+    	}
+    	$sql .= " ORDER BY f.finished_on DESC, l.loan_id DESC";
+    	$rows = $this->db->query($sql, $params)->result();
+
+    	// Keep only each customer's most recently finished loan.
+    	$seen = [];
+    	$out = [];
+    	foreach ($rows as $r) {
+    		if (isset($seen[$r->customer_id])) continue;
+    		$seen[$r->customer_id] = true;
+    		$out[] = $r;
+    	}
+    	return $out;
+    }
+
+    /**
+     * Customers with balance (paid ahead): active loans where total repaid is
+     * more than what the loan calendar requires up to today.
+     *
+     *   instalments due = min(session, floor(days since disbursement / day))
+     *   expected        = instalments due * restration
+     *   advance         = total repaid (tbl_depost) - expected   (> 0 only)
+     *
+     * Instalment k falls on disburse_day + k*day, the same rule the system uses
+     * for date_show. tbl_prepaid is not used: it logs each deposit's excess but
+     * never records when that excess is consumed, so summing it overstates.
+     */
+    public function get_customers_paid_ahead($comp_id, $blanch_id = null){
+    	$today = date('Y-m-d');
+    	$sql = "SELECT * FROM (
+    	          SELECT l.loan_id, l.customer_id, l.day, l.session, l.restration, l.loan_aprove, l.loan_int,
+    	                 l.disburse_day, l.date_show,
+    	                 c.f_name, c.m_name, c.l_name, c.phone_no, b.blanch_name, e.empl_name,
+    	                 COALESCE(d.paid, 0) AS paid,
+    	                 LEAST(l.session, FLOOR(DATEDIFF(?, l.disburse_day) / l.day)) * l.restration AS expected
+    	          FROM tbl_loans l
+    	          LEFT JOIN (SELECT loan_id, SUM(depost) AS paid
+    	                     FROM tbl_depost WHERE comp_id = ? GROUP BY loan_id) d ON d.loan_id = l.loan_id
+    	          LEFT JOIN tbl_customer c ON c.customer_id = l.customer_id
+    	          LEFT JOIN tbl_blanch b ON b.blanch_id = l.blanch_id
+    	          LEFT JOIN tbl_employee e ON e.empl_id = l.empl_id
+    	          WHERE l.comp_id = ? AND l.loan_status = 'withdrawal'
+    	            AND l.day > 0 AND l.restration > 0 AND l.disburse_day IS NOT NULL";
+    	$params = [$today, $comp_id, $comp_id];
+    	if ($blanch_id !== null) {          // officer view: own branch only
+    		$sql .= " AND l.blanch_id = ?";
+    		$params[] = $blanch_id;
+    	}
+    	$sql .= ") x WHERE x.paid - x.expected > 0
+    	        ORDER BY (x.paid - x.expected) DESC";
+    	$rows = $this->db->query($sql, $params)->result();
+    	foreach ($rows as $r) {
+    		$r->advance = $r->paid - $r->expected;
+    		$r->instalments_ahead = (int) floor($r->advance / $r->restration);
+    	}
+    	return $rows;
+    }
+
+    /**
+     * Count + amount of loans in a pipeline status, for dashboard cards.
+     *   'open'    = loan requests awaiting approval   (amount = requested, how_loan)
+     *   'aproved' = approved, awaiting disbursement   (amount = approved, loan_aprove)
+     */
+    public function get_loan_status_summary($comp_id, $status, $blanch_id = null){
+    	$amount_col = ($status === 'open') ? 'how_loan' : 'loan_aprove';
+    	$this->db->select("COUNT(*) AS loans, COALESCE(SUM($amount_col),0) AS amount", false)
+    		->from('tbl_loans')
+    		->where('comp_id', $comp_id)
+    		->where('loan_status', $status);
+    	if ($blanch_id !== null) {
+    		$this->db->where('blanch_id', $blanch_id);
+    	}
+    	return $this->db->get()->row();
+    }
+
+    /**
+     * Penalties paid today: receipts in tbl_receve dated today (same source and
+     * rule as the "Penalt Payments" page, admin/penalt_payments).
+     */
+    public function get_penalty_paid_today($comp_id, $blanch_id = null){
+    	$this->db->select('COUNT(DISTINCT customer_id) AS customers, COUNT(*) AS payments, COALESCE(SUM(receve_amount),0) AS amount', false)
+    		->from('tbl_receve')
+    		->where('comp_id', $comp_id)
+    		->where('receve_day', date('Y-m-d'));
+    	if ($blanch_id !== null) {
+    		$this->db->where('blanch_id', $blanch_id);
+    	}
+    	return $this->db->get()->row();
+    }
+
+    /**
+     * Customers who did not pay yesterday: loans the nightly job logged in
+     * tbl_loan_pending for yesterday's instalment (pend_date = yesterday).
+     * return_total = unpaid part of that instalment (full or short payment).
+     * Also returns total accumulated arrears (tbl_pending_total) and anything
+     * paid today, so staff can see who has already caught up.
+     */
+    public function get_missed_yesterday($comp_id, $blanch_id = null){
+    	$today = date('Y-m-d');
+    	$yesterday = date('Y-m-d', strtotime('-1 day'));
+    	$sql = "SELECT p.loan_id, p.customer_id, CAST(p.return_total AS SIGNED) AS shortfall,
+    	               l.restration, l.day, l.date_show,
+    	               c.f_name, c.m_name, c.l_name, c.phone_no, b.blanch_name, e.empl_name,
+    	               COALESCE(t.total_pend, 0) AS arrears,
+    	               COALESCE(dt.paid_today, 0) AS paid_today
+    	        FROM tbl_loan_pending p
+    	        JOIN tbl_loans l ON l.loan_id = p.loan_id
+    	        LEFT JOIN (SELECT loan_id, MAX(total_pend) AS total_pend
+    	                   FROM tbl_pending_total WHERE comp_id = ? GROUP BY loan_id) t ON t.loan_id = p.loan_id
+    	        LEFT JOIN (SELECT loan_id, SUM(depost) AS paid_today
+    	                   FROM tbl_depost WHERE comp_id = ? AND depost_day = ? GROUP BY loan_id) dt ON dt.loan_id = p.loan_id
+    	        LEFT JOIN tbl_customer c ON c.customer_id = p.customer_id
+    	        LEFT JOIN tbl_blanch b ON b.blanch_id = p.blanch_id
+    	        LEFT JOIN tbl_employee e ON e.empl_id = l.empl_id
+    	        WHERE p.comp_id = ? AND p.pend_date = ?";
+    	$params = [$comp_id, $comp_id, $today, $comp_id, $yesterday];
+    	if ($blanch_id !== null) {          // officer view: own branch only
+    		$sql .= " AND p.blanch_id = ?";
+    		$params[] = $blanch_id;
+    	}
+    	$sql .= " ORDER BY b.blanch_name ASC, shortfall DESC";
+    	return $this->db->query($sql, $params)->result();
+    }
+
+    /**
+     * Branch customer overview: every customer registered in the branch with
+     * loan counts per status and the totals of their running (withdrawal) loans.
+     */
+    public function get_branch_customer_overview($comp_id, $blanch_id){
+    	$sql = "SELECT c.customer_id, c.f_name, c.m_name, c.l_name, c.phone_no, c.customer_status, c.reg_date,
+    	               COUNT(l.loan_id) AS loans_total,
+    	               COALESCE(SUM(l.loan_status = 'withdrawal'), 0) AS loans_active,
+    	               COALESCE(SUM(l.loan_status = 'done'), 0) AS loans_done,
+    	               COALESCE(SUM(l.loan_status = 'out'), 0) AS loans_default,
+    	               COALESCE(SUM(l.loan_status IN ('open', 'aproved', 'disbarsed')), 0) AS loans_pipeline,
+    	               COALESCE(SUM(IF(l.loan_status = 'withdrawal', l.loan_int, 0)), 0) AS active_amount,
+    	               COALESCE(SUM(IF(l.loan_status = 'withdrawal', COALESCE(d.paid, 0), 0)), 0) AS active_paid
+    	        FROM tbl_customer c
+    	        LEFT JOIN tbl_loans l ON l.customer_id = c.customer_id
+    	        LEFT JOIN (SELECT loan_id, SUM(depost) AS paid
+    	                   FROM tbl_depost WHERE comp_id = ? GROUP BY loan_id) d ON d.loan_id = l.loan_id
+    	        WHERE c.comp_id = ? AND c.blanch_id = ?
+    	        GROUP BY c.customer_id
+    	        ORDER BY c.customer_id DESC";
+    	return $this->db->query($sql, [$comp_id, $comp_id, $blanch_id])->result();
+    }
+
+    /**
+     * Customer ids who completed a loan on $date: loan status 'done' and its
+     * last repayment (completion) was made on that date.
+     */
+    public function get_customers_completed_on($comp_id, $date, $blanch_id = null){
+    	$sql = "SELECT DISTINCT l.customer_id
+    	        FROM tbl_loans l
+    	        JOIN (SELECT loan_id, MAX(depost_day) AS finished_on
+    	              FROM tbl_depost WHERE comp_id = ? GROUP BY loan_id) f ON f.loan_id = l.loan_id
+    	        WHERE l.comp_id = ? AND l.loan_status = 'done' AND f.finished_on = ?";
+    	$params = [$comp_id, $comp_id, $date];
+    	if ($blanch_id !== null) {
+    		$sql .= " AND l.blanch_id = ?";
+    		$params[] = $blanch_id;
+    	}
+    	return array_map('intval', array_column($this->db->query($sql, $params)->result_array(), 'customer_id'));
+    }
+
+    /**
+     * Repayments received today (tbl_depost), split by the loan's status:
+     *   total   = all repayments today
+     *   active  = loans not in default (running, or finished by today's payment)
+     *   default = loans in default (loan_status 'out')
+     * Each bucket: payments, customers (distinct), amount.
+     */
+    public function get_today_payments_breakdown($comp_id, $blanch_id = null){
+    	$sql = "SELECT
+    	          COUNT(*) AS total_payments,
+    	          COUNT(DISTINCT d.customer_id) AS total_customers,
+    	          COALESCE(SUM(d.depost), 0) AS total_amount,
+    	          COUNT(DISTINCT IF(l.loan_status <> 'out', d.customer_id, NULL)) AS active_customers,
+    	          COALESCE(SUM(IF(l.loan_status <> 'out', d.depost, 0)), 0) AS active_amount,
+    	          COUNT(DISTINCT IF(l.loan_status = 'out', d.customer_id, NULL)) AS default_customers,
+    	          COALESCE(SUM(IF(l.loan_status = 'out', d.depost, 0)), 0) AS default_amount
+    	        FROM tbl_depost d
+    	        JOIN tbl_loans l ON l.loan_id = d.loan_id
+    	        WHERE d.comp_id = ? AND d.depost_day = ?";
+    	$params = [$comp_id, date('Y-m-d')];
+    	if ($blanch_id !== null) {
+    		$sql .= " AND d.blanch_id = ?";
+    		$params[] = $blanch_id;
+    	}
+    	return $this->db->query($sql, $params)->row();
+    }
 
     public function get_today_recevable_loan($comp_id){
     	$today = date("Y-m-d");
@@ -5673,8 +5974,16 @@ public function check_empl_privillage($position_id,$empl_id,$comp_id){
  	return $data->result();
  }
 
+  // Number of loans the customer has actually received before (disbursed,
+  // being repaid, overdue or finished). Pending / rejected / approved-but-not-
+  // disbursed applications do not count, so a first-time borrower shows as
+  // "new customer" while their first application is pending.
   public function get_borrowe_alert($customer_id){
- 	$data = $this->db->query("SELECT COUNT(customer_id) AS total_loan FROM tbl_loans WHERE customer_id = '$customer_id'");
+ 	$data = $this->db->query(
+ 		"SELECT COUNT(*) AS total_loan FROM tbl_loans
+ 		  WHERE customer_id = ? AND loan_status IN ('disbarsed', 'withdrawal', 'out', 'done')",
+ 		array((int) $customer_id)
+ 	);
  	return $data->row();
  }
 

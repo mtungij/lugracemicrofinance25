@@ -300,8 +300,8 @@
     <button type="submit" class="btn btn-primary"><i class="icon-drawer">Aprove</i></button>
 
  
-    <a href="<?php echo base_url("admin/reject_loan/{$loan_form->loan_id}"); ?>" class="btn btn-danger">Reject</a>
-     <a href="<?php echo base_url("admin/loan_pending"); ?>" class="btn btn-primary">Back</a>
+    <a href="<?php echo base_url("oficer/reject_loan/{$loan_form->loan_id}"); ?>" class="btn btn-danger">Reject</a>
+     <a href="<?php echo base_url("oficer/loan_pending"); ?>" class="btn btn-primary">Back</a>
     </div>
                             
                             <?php echo form_close();  ?>

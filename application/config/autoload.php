@@ -89,7 +89,7 @@ $autoload['drivers'] = array();
 |
 |	$autoload['helper'] = array('url', 'file');
 */
-$autoload['helper'] = array('url','form','file','html','date');
+$autoload['helper'] = array('url','form','file','html','date','ui_icon','language','phone','subscription','admin_access','zone');
 
 /*
 | -------------------------------------------------------------------

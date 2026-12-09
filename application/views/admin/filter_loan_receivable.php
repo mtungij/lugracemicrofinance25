@@ -31,6 +31,7 @@
                             <h2>Today Receivable & Not Receivable / <?php echo $blanch_data->blanch_name; ?></h2>
                             <div class="pull-right">
                               <a href="" data-toggle="modal" data-target="#addcontact2" class="btn btn-primary"><i class="icon-calendar">Filter</i></a>
+                              <a href="<?php echo base_url('admin/today_receivable_pdf?blanch_id=' . (int) @$blanch_data->blanch_id); ?>" class="btn btn-danger"><i class="fa fa-file-pdf-o"></i> <?php echo lang('ui_rp_download_pdf'); ?></a>
                             </div>    
                          </div>
                           <div class="body">

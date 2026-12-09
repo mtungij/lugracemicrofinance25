@@ -36,6 +36,7 @@
                             <div class="pull-right">
                               <a href="" class="btn btn-sm btn-icon btn-pure btn-primary on-default m-r-5 button-edit"
                                             data-toggle="modal" data-target="#addcontact1" data-original-title="Edit"><i class="icon-calendar"></i>Filter</a> 
+                              <?php $pdf_url = base_url('admin/report_pdf/income'); $pdf_with_date = true; include APPPATH . 'views/admin/reports/_pdf_button.php'; ?>
                             </div>   
                              </div>
                           <div class="body">

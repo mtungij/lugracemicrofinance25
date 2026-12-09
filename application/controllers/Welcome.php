@@ -45,7 +45,7 @@ class Welcome extends CI_Controller {
 	}
 
 	public function login(){
-		$this->load->view('home/login');
+		return redirect('welcome/employee_login');
 	}
 
 
@@ -57,123 +57,117 @@ class Welcome extends CI_Controller {
 
 
 
-   // user sing in
-
-		public function signin(){
-		$this->form_validation->set_rules('comp_phone','company phone number','required');
-		$this->form_validation->set_rules('password','password','required');
-		$this->form_validation->set_error_delimiters('<div class="text-danger">','</div>');
-		if ($this->form_validation->run()){
-			$comp_phone = $this->input->post('comp_phone');
-			$password = sha1($this->input->post('password'));
-			$this->load->model('queries');
-			$userexit = $this->queries->user_data($comp_phone,$password);
-			     // print_r($userexit);
-			     //           exit();
-		if ($userexit){
-				if ($userexit->role == 'admin') {
-					$sessionData = [
-					'comp_id' => $userexit->comp_id,
-					'comp_phone' => $userexit->comp_phone,
-					'comp_number' => $userexit->comp_number,
-					'comp_name' => $userexit->comp_name,
-					'role' => $userexit->role,
-					];
-					// print_r($userexit);
-					//     exit();
-					if ($userexit->comp_status == 'close'){
-               $this->session->set_flashdata('mass','Your Account Is Blocked');
-                  return redirect("welcome/login");  	
-                      }elseif ($userexit->comp_status == 'open') {
-                    $this->session->set_userdata($sessionData);
-                    $this->session->set_flashdata('massage',$this->lang->line('login_menu'));
-                      	return redirect('admin/index');
-					return redirect("admin/index");
-                      }
-				}
-				
-			}else{
-				$this->session->set_flashdata('mass','Your Phone number or password is invalid please try again');
-				return redirect("welcome/index");
-			}
-		}
-		else{
-			$this->login();	
-		}
+   // Old company login URL: the one login form handles everyone now.
+	public function signin(){
+		return $this->Employee_signin();
 	}
+	// The one login page for everyone: company admins, admin employees
+	// (position 22) and officers. Where the user lands depends on who they are,
+	// never on the form: Admin and Oficer controllers check the session.
 	public function employee_login(){
-		$this->load->view('home/employee');
+		if ($this->session->userdata('role') === 'admin' || (string) $this->session->userdata('position_id') === '22') {
+			return redirect('admin/index');
+		}
+		if ($this->session->userdata('empl_id')) {
+			return redirect('oficer/index');
+		}
+		$this->load->view('home/login');
 	}
 
-public function Employee_signin()
-{
-    $this->form_validation->set_rules('empl_no', 'Employee Phone number', 'required');
-    $this->form_validation->set_rules('password', 'Password', 'required');
-    $this->form_validation->set_error_delimiters('<div class="text-danger">', '</div>');
+	// POST phone + password. Tries the employee account first, then the company
+	// (admin) account with the same phone.
+	public function Employee_signin(){
+		if ($this->input->method() !== 'post') {
+			return redirect('welcome/employee_login');
+		}
+		$phone = trim((string) ($this->input->post('phone') ?: ($this->input->post('empl_no') ?: $this->input->post('comp_phone'))));
+		$password = (string) $this->input->post('password');
+		if ($phone === '' || $password === '') {
+			$this->session->set_flashdata('mass', $this->lang->line('invalid_account_menu'));
+			$this->session->set_flashdata('login_phone', $phone);
+			return redirect('welcome/employee_login');
+		}
+		$phones = $this->login_phone_variants($phone);
 
-    if ($this->form_validation->run()) {
-        $empl_no = $this->input->post('empl_no');
-        $plain_password = $this->input->post('password');
+		// 1. Employee (officer, or admin employee with position 22).
+		$user = $this->db->where_in('empl_no', $phones)->order_by('empl_id', 'ASC')->get('tbl_employee')->row();
+		if ($user && $this->password_ok($password, $user->password)) {
+			if ($user->empl_status !== 'open') {
+				return $this->login_failed('blocked_menu', $phone);
+			}
+			$this->start_session(array(
+				'empl_id' => $user->empl_id,
+				'comp_id' => $user->comp_id,
+				'blanch_id' => $user->blanch_id,
+				'username' => $user->username,
+				'empl_name' => $user->empl_name,
+				'position_id' => $user->position_id,
+			));
+			return redirect((string) $user->position_id === '22' ? 'admin/index' : 'oficer/index');
+		}
 
-        $this->load->model('queries');
-        // Get user by phone number only (no password check yet)
-        $user = $this->queries->employee_user_by_phone($empl_no);
+		// 2. Company account (the owner / admin of the company).
+		$company = $this->db->where_in('comp_phone', $phones)->where('role', 'admin')->get('tbl_company')->result();
+		foreach ($company as $c) {
+			if (!$this->password_ok($password, $c->password)) { continue; }
+			if ($c->comp_status !== 'open') {
+				return $this->login_failed('blocked_menu', $phone);
+			}
+			$this->start_session(array(
+				'comp_id' => $c->comp_id,
+				'comp_phone' => $c->comp_phone,
+				'comp_number' => $c->comp_number,
+				'comp_name' => $c->comp_name,
+				'role' => $c->role,
+			));
+			return redirect('admin/index');
+		}
 
-        if ($user) {
-            // --- Password verification logic ---
-            $sha1_pass = sha1($plain_password);
+		return $this->login_failed('invalid_account_menu', $phone);
+	}
 
-            $is_valid = false;
+	// Phone as typed plus the stored format (0XXXXXXXXX) from 255/+255/7XX input.
+	private function login_phone_variants($phone){
+		$out = array($phone);
+		$d = preg_replace('/[^0-9]/', '', $phone);
+		if ($d !== '') { $out[] = $d; }
+		if (preg_match('/^255([0-9]{9})$/', $d, $m)) { $out[] = '0' . $m[1]; }
+		if (preg_match('/^[67][0-9]{8}$/', $d)) { $out[] = '0' . $d; }
+		if (preg_match('/^0([0-9]{9})$/', $d, $m)) { $out[] = '255' . $m[1]; }
+		return array_values(array_unique($out));
+	}
 
-            // 1️⃣ If DB password looks like bcrypt ($2y$...), use password_verify
-            if (preg_match('/^\$2y\$/', $user->password)) {
-                if (password_verify($plain_password, $user->password)) {
-                    $is_valid = true;
-                }
-            }
-            // 2️⃣ Otherwise, compare with old SHA1 hash
-            elseif ($user->password === $sha1_pass) {
-                $is_valid = true;
-            }
+	// bcrypt ($2y$) or the old SHA1 hashes.
+	private function password_ok($plain, $hash){
+		$hash = (string) $hash;
+		if ($hash === '') { return false; }
+		if (preg_match('/^\$2y\$/', $hash)) { return password_verify($plain, $hash); }
+		return hash_equals($hash, sha1($plain));
+	}
 
-            // --- If password is valid ---
-            if ($is_valid) {
-                $sessionData = [
-                    'empl_id' => $user->empl_id,
-                    'comp_id' => $user->comp_id,
-                    'blanch_id' => $user->blanch_id,
-                    'username' => $user->username,
-                    'empl_name' => $user->empl_name,
-                    'position_id' => $user->position_id,
-                ];
+	// Signs the user in on a clean session: nothing from a previous user (e.g. an
+	// admin's "role") may carry over, and the session id changes.
+	private function start_session(array $data){
+		$this->clear_login_session();
+		$this->session->sess_regenerate(TRUE);
+		$this->session->set_userdata($data);
+		$this->session->set_flashdata('massage', $this->lang->line('login_menu'));
+	}
 
-                // Check employee status
-                if ($user->empl_status == 'open') {
-                    $this->session->set_userdata($sessionData);
-                    $this->session->set_flashdata('massage', $this->lang->line("login_menu"));
+	// Removes every login key, keeps the chosen language.
+	private function clear_login_session(){
+		$keep = array('lang', '__ci_last_regenerate', '__ci_vars');
+		foreach (array_keys((array) $this->session->userdata()) as $k) {
+			if (!in_array($k, $keep, true)) { $this->session->unset_userdata($k); }
+		}
+	}
 
-                    // Redirect by position
-                    if ($user->position_id == '22') {
-                        return redirect('admin/index');
-                    } else {
-                        return redirect('oficer/index');
-                    }
-                } else {
-                    $this->session->set_flashdata('mass', $this->lang->line("blocked_menu"));
-                    return redirect("welcome/employee_login");
-                }
-            } else {
-                $this->session->set_flashdata('mass', $this->lang->line("invalid_account_menu"));
-                return redirect("welcome/employee_login");
-            }
-        } else {
-            $this->session->set_flashdata('mass', $this->lang->line("invalid_account_menu"));
-            return redirect("welcome/employee_login");
-        }
-    } else {
-        $this->employee_login();
-    }
-}
+	private function login_failed($lang_key, $phone){
+		sleep(1); // slows down password guessing
+		$this->session->set_flashdata('mass', $this->lang->line($lang_key));
+		$this->session->set_flashdata('login_phone', $phone);
+		return redirect('welcome/employee_login');
+	}
 
 	 public function get_reminder_smsData(){
        	 $date = date("Y-m-d");
@@ -205,7 +199,7 @@ public function Employee_signin()
        	 	  $sms = $comp_name.' Inakukumbusha kulipa rejesho lako siku ya kesho Ahsante ';
             $massage = $sms;
             $phone = $phone_number;
-            $this->sendsms($phone,$massage);
+            $this->sendsms($phone,$massage,$data_loan->comp_id);
        	 }
        }
 
@@ -305,6 +299,11 @@ public function Employee_signin()
       	  //loan penart by samwel
       	   $penart_data = $loan_data->penat_status;
       	   $penart_status = $penart_data;
+      	   // Approved "Ruhusa ya Faini": the missed installment still becomes arrears,
+      	   // but no penalty is charged for the covered day(s).
+      	   if ($penart_status == 'YES' && $this->penalty_leave_approved($loan_id, $return_date)) {
+      	       $penart_status = 'NO';
+      	   }
       	   $action_penart = $loan_data->action_penart;
       	   $action = $action_penart;
       	   $penart_value = $loan_data->penart;
@@ -415,6 +414,20 @@ public function Employee_signin()
                  //    }
     
           //update return date
+// True when an admin approved a penalty leave covering the installment date
+// (or today, when the job runs late for an earlier installment).
+private function penalty_leave_approved($loan_id, $return_date){
+    if (!$this->db->table_exists('tbl_penalty_leave')) { return false; }
+    $days = array_unique(array_filter(array(substr((string) $return_date, 0, 10), date('Y-m-d'))));
+    foreach ($days as $d) {
+        $hit = $this->db->where('loan_id', (int) $loan_id)->where('status', 'approved')
+            ->where('date_from <=', $d)->where('date_to >=', $d)
+            ->count_all_results('tbl_penalty_leave');
+        if ($hit) { return true; }
+    }
+    return false;
+}
+
 public function update_returntime($loan_id,$instalment,$dis_date){
 $now = date("Y-m-d H:i");
 $someDate = DateTime::createFromFormat("Y-m-d H:i",$now);
@@ -585,7 +598,7 @@ $sqldata="UPDATE `tbl_customer` SET `customer_status`= 'close' WHERE `customer_i
 
 
 	public function admin_login(){
-		$this->load->view('home/admin');
+		return redirect('welcome/employee_login');
 	}
 
 	public function forgot_password(){
@@ -627,51 +640,140 @@ $sqldata="UPDATE `tbl_customer` SET `customer_status`= 'close' WHERE `customer_i
 	//super login
 
 	public function super(){
-	$this->load->view('home/super_admin');
+		if ($this->session->userdata('super_admin_id') && $this->session->userdata('super_2fa')) { return redirect('super_admin/index'); }
+		$this->load->view('home/super_admin');
 	}
-   public function super_signin(){
-		$this->form_validation->set_rules('email','email','required');
-		$this->form_validation->set_rules('password','password','required');
-		$this->form_validation->set_error_delimiters('<div class="text-danger">','</div>');
-		if ($this->form_validation->run()){
-			$email = $this->input->post('email');
-			$password = sha1($this->input->post('password'));
-			$this->load->model('queries');
-			$userexit = $this->queries->super_user_data($email, $password);
-			     //print_r($userexit);
-			               // exit();
-		if ($userexit){
-				if ($userexit) {
-					$sessionData = [
-					'admin_id' => $userexit->admin_id,
-					'email' => $userexit->email,
-					];
-					// print_r($userexit);
-					//     exit();
-					if ($userexit->email == true){
-                      	$this->session->set_userdata($sessionData);
-                      	$this->session->set_flashdata('massage','Log in successsfuly');
-                      	return redirect('super_admin/index');
-                      }elseif ($userexit->email == false) {
-                    $this->session->set_userdata($sessionData);
-                    $this->session->set_flashdata('massage','Log in successsfuly please update your account');
-					return redirect("super_admin/profile");
-                      }
-				}
-				
-			}else{
-				$this->session->set_flashdata('mass','Your Email or password is invalid Please try again');
-				return redirect("welcome/super");
+
+	// Super admin login, step 1: email + password. Step 2 (super_2fa) is the
+	// authenticator app code; the first time, step 2 sets the app up.
+	public function super_signin(){
+		if ($this->input->method() !== 'post') { return redirect('welcome/super'); }
+		$email = trim((string) $this->input->post('email'));
+		$password = (string) $this->input->post('password');
+		if ($email !== '' && $password !== '') {
+			$user = $this->db->where('email', $email)->get('tbl_super_admin')->row();
+			if ($user && $this->password_ok($password, $user->password)) {
+				$this->clear_login_session();
+				$this->session->sess_regenerate(TRUE);
+				$this->session->set_userdata('super_pending', array('id' => (int) $user->admin_id, 'at' => time(), 'fails' => 0));
+				$this->session->set_userdata('super_2fa_token', bin2hex(random_bytes(16)));
+				return redirect('welcome/super_2fa');
 			}
 		}
-		else{
-			$this->super();	
+		sleep(1);
+		$this->session->set_flashdata('mass', 'Email au nenosiri si sahihi.');
+		$this->session->set_flashdata('login_email', $email);
+		return redirect('welcome/super');
+	}
+
+	// Super admin whose password was accepted in the last 10 minutes, or null.
+	private function super_pending_user(){
+		$p = $this->session->userdata('super_pending');
+		if (!is_array($p) || empty($p['id']) || time() - (int) $p['at'] > 600) { return null; }
+		return $this->db->where('admin_id', (int) $p['id'])->get('tbl_super_admin')->row();
+	}
+
+	private function super_2fa_fail($message){
+		$p = (array) $this->session->userdata('super_pending');
+		$p['fails'] = (int) (isset($p['fails']) ? $p['fails'] : 0) + 1;
+		sleep(1);
+		if ($p['fails'] >= 5) {
+			$this->clear_login_session();
+			$this->session->set_flashdata('mass', 'Umekosea code mara nyingi. Ingia upya.');
+			return redirect('welcome/super');
 		}
+		$this->session->set_userdata('super_pending', $p);
+		$this->session->set_flashdata('mass', $message);
+		return redirect('welcome/super_2fa');
+	}
+
+	private function super_complete_login($user, $notice = null){
+		$this->db->where('admin_id', $user->admin_id)->update('tbl_super_admin', array('last_login' => date('Y-m-d H:i:s')));
+		$recovery = $this->session->userdata('super_recovery_show');
+		$this->start_session(array(
+			'super_admin_id' => $user->admin_id,
+			'super_email' => $user->email,
+			'super_2fa' => true,
+		));
+		if ($notice) { $this->session->set_flashdata('super_ok', $notice); }
+		if ($recovery) {
+			$this->session->set_userdata('super_recovery_show', $recovery);
+			return redirect('welcome/super_recovery');
+		}
+		return redirect('super_admin/index');
+	}
+
+	// Step 2: enter the authenticator code (or set the app up the first time).
+	public function super_2fa(){
+		$this->output->set_header('Cache-Control: no-store, no-cache, must-revalidate');
+		$this->load->helper('totp');
+		$user = $this->super_pending_user();
+		if (!$user) {
+			$this->clear_login_session();
+			$this->session->set_flashdata('mass', 'Muda umeisha. Ingia upya.');
+			return redirect('welcome/super');
+		}
+		$setup = !(int) $user->totp_enabled || !$user->totp_secret;
+		if ($setup && !$this->session->userdata('super_setup_secret')) {
+			$this->session->set_userdata('super_setup_secret', totp_new_secret());
+		}
+		$secret = $setup ? $this->session->userdata('super_setup_secret') : $user->totp_secret;
+
+		if ($this->input->method() === 'post') {
+			if (!hash_equals((string) $this->session->userdata('super_2fa_token'), (string) $this->input->post('token'))) {
+				return $this->super_2fa_fail('Ombi si sahihi. Jaribu tena.');
+			}
+			$typed = trim((string) $this->input->post('code'));
+
+			if ($setup) {
+				$step = totp_verify($secret, $typed);
+				if ($step === false) { return $this->super_2fa_fail('Code si sahihi. Hakikisha saa ya simu iko sahihi kisha weka code mpya.'); }
+				list($plain, $hashes) = totp_recovery_codes();
+				$this->db->where('admin_id', $user->admin_id)->update('tbl_super_admin', array(
+					'totp_secret' => $secret, 'totp_enabled' => 1, 'totp_last_step' => $step, 'recovery_codes' => $hashes,
+				));
+				$this->session->set_userdata('super_recovery_show', $plain);
+				return $this->super_complete_login($user);
+			}
+
+			if (preg_match('/[A-Za-z]/', $typed)) {
+				$left = totp_use_recovery($user->recovery_codes, $typed);
+				if ($left === false) { return $this->super_2fa_fail('Recovery code si sahihi au imeshatumika.'); }
+				$this->db->where('admin_id', $user->admin_id)->update('tbl_super_admin', array('recovery_codes' => $left));
+				return $this->super_complete_login($user, 'Umeingia kwa recovery code. Zimebaki ' . count(json_decode($left, true)) . '. Ukipoteza simu, ondoa authenticator ya zamani.');
+			}
+
+			$step = totp_verify($secret, $typed, $user->totp_last_step);
+			if ($step === false) { return $this->super_2fa_fail('Code si sahihi au imeshatumika. Subiri code inayofuata.'); }
+			// Only one login per code, even with two requests at the same time.
+			$this->db->where('admin_id', $user->admin_id)
+				->group_start()->where('totp_last_step IS NULL', null, false)->or_where('totp_last_step <', $step)->group_end()
+				->update('tbl_super_admin', array('totp_last_step' => $step));
+			if ($this->db->affected_rows() !== 1) { return $this->super_2fa_fail('Code imeshatumika. Subiri code inayofuata.'); }
+			return $this->super_complete_login($user);
+		}
+
+		$this->load->view('home/super_2fa', array(
+			'mode' => $setup ? 'setup' : 'verify',
+			'secret' => $setup ? $secret : null,
+			'uri' => $setup ? totp_uri($secret, $user->email) : null,
+			'email' => $user->email,
+			'token' => $this->session->userdata('super_2fa_token'),
+			'recovery_left' => count(json_decode((string) $user->recovery_codes, true) ?: array()),
+		));
+	}
+
+	// Recovery codes, shown once right after the authenticator was set up.
+	public function super_recovery(){
+		$this->output->set_header('Cache-Control: no-store, no-cache, must-revalidate');
+		$codes = $this->session->userdata('super_recovery_show');
+		if (!$this->session->userdata('super_2fa') || !$codes) { return redirect('super_admin/index'); }
+		$this->session->unset_userdata('super_recovery_show');
+		$this->load->view('home/super_2fa', array('mode' => 'recovery', 'codes' => $codes, 'email' => $this->session->userdata('super_email')));
 	}
 
 
- // 15:00
-//sending receivable
+// ---- SMS reminders (restored) ----
 public function Send_reminder_automatic(){
 $today = date('Y-m-d');
 $comp_id = 164;
@@ -698,7 +800,7 @@ $result = $query->result();
 
 
 //send sms reminder Function
-public function send_reminder_auto_receivable($comp_id,$customer_id,$loan_id){
+private function send_reminder_auto_receivable($comp_id,$customer_id,$loan_id){
     $this->load->model('queries');
     $data_sms = $this->queries->get_loan_reminder($customer_id);
     $loan_restoration = $this->queries->get_restoration_loan($loan_id);
@@ -717,7 +819,7 @@ public function send_reminder_auto_receivable($comp_id,$customer_id,$loan_id){
 	//    echo "<pre>";
 	// print_r($phone);
 	//      exit();
-	$this->sendsms($phone,$massage);
+	$this->sendsms($phone,$massage,$comp_id);
 }
 
 
@@ -737,7 +839,7 @@ $data = $this->db->query("SELECT * FROM tbl_loans l LEFT JOIN tbl_customer c ON 
 }
 
 
-public function send_reminder_auto_pending($comp_id,$customer_id,$loan_id){
+private function send_reminder_auto_pending($comp_id,$customer_id,$loan_id){
     $this->load->model('queries');
     $data_sms = $this->queries->get_loan_reminder($customer_id);
     $loan_restoration = $this->queries->get_restoration_loan($loan_id);
@@ -754,113 +856,37 @@ public function send_reminder_auto_pending($comp_id,$customer_id,$loan_id){
 	//    echo "<pre>";
 	// print_r($phone);
 	//      exit();
-	$this->sendsms($phone,$massage);
+	$this->sendsms($phone,$massage,$comp_id);
 }
 
-
-public function sendsms($phone,$massage){
-	//public function sendsms(){f
-	//$phone = '255628323760';
-	//$massage = 'mapenzi yanauwa';
-	$api_key = 'Su33xZCzIDPALbL4';                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               
-	//$api_key = 'qFzd89PXu1e/DuwbwxOE5uUBn6';
-	//$curl = curl_init();
-  $url = "https://sms-api.kadolab.com/api/send-sms";
-  $token = "10|U9Ezfo9IcXqzS77yftLLqKLJ518mOBjMdglthocJ7d72b305";
-
-  $ch = curl_init($url);
-  curl_setopt($ch, CURLOPT_POST, true);
-  curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-  curl_setopt($ch, CURLOPT_HTTPHEADER, [
-    'Authorization: Bearer '. $token,
-    'Content-Type: application/json',
-  ]);
-  curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode([
-    "phoneNumbers" => ["+$phone"],
-    "message" => $massage
-  ]));
-
-$server_output = curl_exec($ch);
-curl_close ($ch);
-
-//print_r($server_output);
+// Sends an SMS with the token saved on Company Settings (see helpers/sms_helper.php).
+private function sendsms($phone,$massage,$comp_id = null){
+	$this->load->helper('sms');
+	return sms_send($phone, $massage, $comp_id ?: $this->session->userdata('comp_id'));
 }
 
- 
-
-
-// 	//send sms function
-// function sendsms($phone,$massage){
-//     $message = urlencode($massage);
-//     $sender = 'SEDEMO'; 
-//     $api_key = 'd4af7dff16f3ab47';
-//     $secret_key = 'MjIyNWIwODNmNTNjZTg3OTI2MDBlNGQyYThjNTFjMzAwNmIzMjBhMmJhMGFjNDUxYjRmNmRhOTYxZGY3ZGZiOA==';
-    
-// $postData = array(
-//     'source_addr' => 'INFO',
-//     'encoding'=>0,
-//     'schedule_time' => '',
-//     'message' => $massage,
-//     'recipients' => [array('recipient_id' => '1','dest_addr'=>$phone)]
-// );
-
-// $Url ='https://apisms.beem.africa/v1/send';
-
-// $ch = curl_init($Url);
-// error_reporting(E_ALL);
-// ini_set('display_errors', 1);
-// curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
-// curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 0);
-// curl_setopt_array($ch, array(
-//     CURLOPT_POST => TRUE,
-//     CURLOPT_RETURNTRANSFER => TRUE,
-//     CURLOPT_HTTPHEADER => array(
-//         'Authorization:Basic ' . base64_encode("$api_key:$secret_key"),
-//         'Content-Type: application/json'
-//     ),
-//     CURLOPT_POSTFIELDS => json_encode($postData)
-// ));
-
-// $response = curl_exec($ch);
-
-// if($response === FALSE){
-//         echo $response;
-
-//     die(curl_error($ch));
-// }
-// //var_dump($response);
-// return true;
-
-// }
-
-
-	//Admin log out
+	// Logout for everyone (company admin, admin employee, officer): clears the whole session.
 	public function logout(){
-		$this->session->unset_userdata("comp_id");
+		$this->clear_login_session();
+		$this->session->sess_regenerate(TRUE);
 		$this->session->set_flashdata('massage',$this->lang->line('logout_menu'));
-		return  redirect("welcome/Employee_signin");
+		return redirect('welcome/employee_login');
 	}
 
-	//Manager log out
 	public function empl_logout(){
-		$this->session->unset_userdata("empl_id");
-		$this->session->set_flashdata('massage',$this->lang->line("logout_menu"));
-		return  redirect("welcome/Employee_signin");
+		return $this->logout();
 	}
-
 
 	//super log out
 	public function super_logout(){
-		$this->session->unset_userdata("admin_id");
-		$this->session->set_flashdata('massage','');
-		return  redirect("welcome/super");
+		$this->clear_login_session();
+		$this->session->sess_regenerate(TRUE);
+		return redirect('welcome/super');
 	}
 
 		//general Manager log out
 	public function general_manager_logout(){
-		$this->session->unset_userdata("empl_id");
-		$this->session->set_flashdata('massage','');
-		return  redirect("welcome/Employee_signin");
+		return $this->logout();
 	}
 
 	// public function test_month()

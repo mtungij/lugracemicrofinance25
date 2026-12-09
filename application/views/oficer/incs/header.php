@@ -8,7 +8,15 @@
 <meta name="description" content="Lucid Bootstrap 4.1.1 Admin Template">
 <meta name="author" content="WrapTheme, design by: ThemeMakker.com">
 
-<link rel="icon" href="favicon.ico" type="image/x-icon">
+<link rel="icon" href="<?php echo base_url(); ?>assets/img/pwa/icon-32.png" type="image/png">
+<link rel="manifest" href="<?php echo base_url(); ?>manifest.json">
+<meta name="theme-color" content="#0891b2">
+<meta name="application-name" content="Mikoposoft">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Mikoposoft">
+<link rel="apple-touch-icon" href="<?php echo base_url(); ?>assets/img/pwa/icon-180.png">
 
 <!-- Google Fonts -->
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -51,6 +59,13 @@
         text-transform: uppercase;
     }
 </style>
+<!-- Modern theme (cyan, light/dark) -->
+<script>
+(function(){try{var t=localStorage.getItem('evamo-theme');if(t==='dark'||(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();
+window.EVAMO_SW_URL = '<?php echo base_url(); ?>sw.js';
+</script>
+<link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/modern-theme.css?v=5">
+<script src="<?php echo base_url(); ?>assets/js/modern-theme.js?v=3"></script>
 </head>
 <body class="theme-cyan">
 

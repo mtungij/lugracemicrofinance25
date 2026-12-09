@@ -30,9 +30,19 @@
         <div class="row clearfix">
             <div class="col-lg-12">
                 <div class="card">
-                    <div class="header">
+                    <div class="header d-flex flex-wrap align-items-center justify-content-between" style="gap:10px">
                         <?php $date = date("Y-m-d"); ?>
-                        <h2>Staff Transanctions / <?php echo $date; ?></h2>
+                        <h2 class="mb-0">Staff Transanctions / <?php echo $date; ?></h2>
+                        <form method="get" action="<?php echo base_url('admin/teller_transaction_pdf'); ?>" class="d-flex flex-wrap align-items-center" style="gap:8px">
+                            <input type="date" name="date" class="form-control form-control-sm" style="width:auto" value="<?php echo $date; ?>" max="<?php echo $date; ?>" title="<?php echo lang('ui_rp_date'); ?>">
+                            <select name="blanch_id" class="form-control form-control-sm" style="width:auto">
+                                <option value=""><?php echo lang('ui_nt_all_branches'); ?></option>
+                                <?php foreach ((array) @$blanch as $b): ?>
+                                <option value="<?php echo (int) $b->blanch_id; ?>"><?php echo html_escape($b->blanch_name); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <button type="submit" class="btn btn-sm btn-danger"><i class="fa fa-file-pdf-o"></i> <?php echo lang('ui_rp_download_pdf'); ?></button>
+                        </form>
                     </div>
                     <div class="body">
                         <div class="table-responsive">

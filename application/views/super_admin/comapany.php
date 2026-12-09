@@ -23,6 +23,7 @@
     <h2 class="mt32">Bootstrap 4 Horizontal Form</h2>
 
     <form class="mt32" action="<?php echo base_url("super_admin/register_company") ?>" method="POST">
+    <input type="hidden" name="token" value="<?php echo html_escape($token); ?>">
     <div class="form-group row">
         <label for="comp_name" class="control-label col-sm-2">Company Name</label>
         <div class="col-sm-10">

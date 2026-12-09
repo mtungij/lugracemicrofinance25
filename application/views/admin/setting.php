@@ -45,7 +45,7 @@
                                     <i class="fa fa-thumbs-up"></i>
                                      <div class="profile-image"> <img src="<?php echo base_url().'assets/img/male.jpeg'; ?>" class="rounded-circle" alt="customer image" style="width: 135px;height: 135px;">
                                       </div>
-                                    <small><?php echo $empl_data->empl_name; ?></small>
+                                    <small><?php echo html_escape(!empty($empl_data) ? $empl_data->empl_name : @$compdata->comp_name); ?></small>
                                 </div>
                             </div>
                             
@@ -372,4 +372,18 @@ $('#empl').html('<option value="">Select Employee</option>');
 
 
 });
+</script>
+
+<script>
+// Open the tab named in the URL (#Account = my profile, #Basic = company), also
+// when the menu link is clicked while already on this page.
+(function () {
+    function openTab() {
+        var id = (location.hash || '').replace('#', '');
+        if (!id || !document.getElementById(id)) { return; }
+        $('a[data-toggle="tab"][href="#' + id + '"]').tab('show');
+    }
+    $(openTab);
+    window.addEventListener('hashchange', openTab);
+})();
 </script>

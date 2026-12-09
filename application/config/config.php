@@ -25,7 +25,8 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 // */
 
 
- $config['base_url'] = 'https://lugracemicrofinance.com/'; 
+// APP_URL comes from .env (or the server env); always ends with '/'.
+$config['base_url'] = rtrim(getenv('APP_URL') ?: 'http://localhost:8024', '/') . '/'; 
 
 /*
 |--------------------------------------------------------------------------
@@ -523,3 +524,26 @@ $config['rewrite_short_tags'] = FALSE;
 | Array:		array('10.0.1.200', '192.168.5.0/24')
 */
 $config['proxy_ips'] = '';
+
+/*
+|--------------------------------------------------------------------------
+| SMS gateway (sms-api.kadolab.com)
+|--------------------------------------------------------------------------
+| Each company sets its own token on Admin > Company Settings. This default
+| is only used for companies that have not set one yet; set it to '' to
+| stop sending SMS for those companies.
+*/
+$config['sms_api_url'] = 'https://sms-api.kadolab.com/api/send-sms';
+$config['sms_default_token'] = getenv('SMS_DEFAULT_TOKEN') ?: ''; // set SMS_DEFAULT_TOKEN in .env (never commit it)
+
+/*
+|--------------------------------------------------------------------------
+| WhatsApp gateway (gowa, https://notify.buildcore.site)
+|--------------------------------------------------------------------------
+| One server for the whole system; each company links its own WhatsApp
+| number on the gowa dashboard and saves that device id on
+| Admin > Company Settings. Leave the password empty to disable WhatsApp.
+*/
+$config['gowa_url'] = getenv('GOWA_URL') ?: 'https://notify.buildcore.site';
+$config['gowa_username'] = getenv('GOWA_USERNAME') ?: 'admin';
+$config['gowa_password'] = getenv('GOWA_PASSWORD') ?: ''; // set GOWA_PASSWORD in the server env (never commit it)

@@ -57,20 +57,111 @@
                 </div>
             </div>
         <?php endif; ?>
+        <?php if ($das = $this->session->flashdata('error')): ?>
+            <div class="alert alert-danger"><?php echo html_escape($das); ?></div>
+        <?php endif; ?>
 
 
         <div class="row clearfix">
 
             <div class="col-lg-4 col-md-6">
-                <div class="card top_counter currency_state">
+                <div class="card top_counter currency_state grad-cyan">
+                    <a href="<?php echo base_url('oficer/customers_overview'); ?>" title="Wateja wote wa tawi hili, hali zao na mikopo yao">
+                        <div class="body">
+                            <div class="icon tone-cyan"><?php echo ui_icon('users'); ?></div>
+                            <div class="content">
+                                <div class="text"><?php echo lang('ui_card_total_customers'); ?></div>
+                                <h5 class="number"><?= number_format($customer_cards->total) ?></h5>
+                                <div class="sub"><?php echo sprintf(lang('ui_sub_active_default'), number_format($customer_cards->active), number_format($customer_cards->default)); ?> &rarr;</div>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            </div>
+
+            <div class="col-lg-4 col-md-6">
+                <div class="card top_counter currency_state grad-green">
+                    <a href="<?php echo base_url('oficer/customers_overview?filter=active'); ?>" title="Wateja wenye mikopo inayoendelea">
+                        <div class="body">
+                            <div class="icon tone-green"><?php echo ui_icon('trending-up'); ?></div>
+                            <div class="content">
+                                <div class="text"><?php echo lang('ui_card_active_customers'); ?></div>
+                                <h5 class="number"><?= number_format($customer_cards->active) ?></h5>
+                                <div class="sub"><?php echo sprintf(lang('ui_sub_running_loans'), number_format($customer_cards->active_loans)); ?> &rarr;</div>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            </div>
+
+            <div class="col-lg-4 col-md-6">
+                <div class="card top_counter currency_state grad-teal">
+                    <a href="<?php echo base_url('oficer/customers_overview?filter=completed_today'); ?>" title="Wateja waliomaliza mikopo yao leo">
+                        <div class="body">
+                            <div class="icon tone-teal"><?php echo ui_icon('check-circle'); ?></div>
+                            <div class="content">
+                                <div class="text"><?php echo lang('ui_card_completed_today'); ?></div>
+                                <h5 class="number"><?= number_format($customer_cards->completed_today) ?></h5>
+                                <div class="sub"><?php echo lang('ui_sub_completed_today'); ?> &rarr;</div>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            </div>
+
+            <div class="col-lg-4 col-md-6">
+                <div class="card top_counter currency_state grad-purple">
+                    <a href="<?php echo base_url('oficer/upcoming_deadlines'); ?>" title="Wateja wa tawi hili ambao mikopo yao inaisha ndani ya siku 7">
+                        <div class="body">
+                            <div class="icon tone-purple"><?php echo ui_icon('alarm-clock'); ?></div>
+                            <div class="content">
+                                <div class="text"><?php echo lang('ui_card_deadlines'); ?></div>
+                                <h5 class="number"><?= number_format($upcoming_summary->customers) ?> <small class="cur"><?php echo lang('ui_unit_customers'); ?></small></h5>
+                                <div class="sub"><?php echo lang('ui_sub_ending_7'); ?> &rarr;</div>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            </div>
+
+            <div class="col-lg-4 col-md-6">
+                <div class="card top_counter currency_state grad-indigo">
+                    <a href="<?php echo base_url('oficer/finished_not_borrowed'); ?>" title="Wateja waliomaliza mikopo ndani ya wiki 2 lakini hawajapewa mkopo mwingine">
+                        <div class="body">
+                            <div class="icon tone-indigo"><?php echo ui_icon('refresh'); ?></div>
+                            <div class="content">
+                                <div class="text"><strong><?php echo lang('ui_card_finished'); ?></strong></div>
+                                <h5 class="number"><?= number_format($finished_not_borrowed) ?> <small class="cur"><?php echo lang('ui_unit_customers'); ?></small></h5>
+                                <div class="sub"><?php echo lang('ui_sub_last_2_weeks'); ?> &rarr;</div>
+                            </div>
+                        </div>
+                    </a>
+                    </div>
+            </div>
+
+            <div class="col-lg-4 col-md-6">
+                <div class="card top_counter currency_state grad-blue">
+                    <a href="<?php echo base_url('oficer/customers_with_balance'); ?>" title="Wateja waliolipa zaidi ya marejesho yanayotakiwa mpaka leo">
+                        <div class="body">
+                            <div class="icon tone-blue"><?php echo ui_icon('wallet'); ?></div>
+                            <div class="content">
+                                <div class="text"><strong><?php echo lang('ui_card_balance'); ?></strong></div>
+                                <h5 class="number"><small class="cur">TZS</small> <?= number_format($paid_ahead->amount) ?></h5>
+                                <div class="sub"><?php echo sprintf(lang('ui_sub_paid_ahead'), number_format($paid_ahead->customers)); ?> &rarr;</div>
+                            </div>
+                        </div>
+                    </a>
+                    </div>
+            </div>
+
+            <div class="col-lg-4 col-md-6">
+                <div class="card top_counter currency_state grad-orange">
                     <a href="<?php echo base_url("oficer/loan_pending"); ?>"
                         style="text-decoration: none; color: inherit;">
                         <div class="body">
-                            <div class="icon"><img
-                                    src="https://www.wrraptheme.com/templates/lucid/html/assets/images/coin/qtum.svg"
-                                    width="35" /></div>
+                            <div class="icon tone-orange"><?php echo ui_icon('file-text'); ?></div>
                             <div class="content">
-                                <div class="text">Maombi ya Mikopo</div>
+                                <div class="text"><?php echo lang('ui_card_requests'); ?></div>
                                 <h5 class="number"><?= $loan_pending ?></h5>
                             </div>
                         </div>
@@ -78,15 +169,13 @@
                 </a>
             </div>
             <div class="col-lg-4 col-md-6">
-                <div class="card top_counter currency_state">
+                <div class="card top_counter currency_state grad-green">
                     <a href="<?php echo base_url("oficer/disburse_loan"); ?>"
                         style="text-decoration: none; color: inherit;">
                         <div class="body">
-                            <div class="icon"><img
-                                    src="https://www.wrraptheme.com/templates/lucid/html/assets/images/coin/ETH.svg"
-                                    width="35" /></div>
+                            <div class="icon tone-green"><?php echo ui_icon('check-circle'); ?></div>
                             <div class="content">
-                                <div class="text">Mikopo iliyopitishwa</div>
+                                <div class="text"><?php echo lang('ui_card_approved'); ?></div>
                                 <h5 class="number"><?= $total_disbursed ?></h5>
                             </div>
                         </div>
@@ -94,15 +183,13 @@
                 </a>
             </div>
             <div class="col-lg-4 col-md-6">
-                <div class="card top_counter currency_state">
+                <div class="card top_counter currency_state grad-indigo">
                     <a href="<?php echo base_url("oficer/get_loan_withdrawal_data"); ?>"
                         style="text-decoration: none; color: inherit;">
                         <div class="body">
-                            <div class="icon"><img
-                                    src="https://www.wrraptheme.com/templates/lucid/html/assets/images/coin/XRP.svg"
-                                    width="35" /></div>
+                            <div class="icon tone-indigo"><?php echo ui_icon('handshake'); ?></div>
                             <div class="content">
-                                <div class="text">WALIOPEWA MIKOPO LEO</div>
+                                <div class="text"><?php echo lang('ui_disbursed_today'); ?></div>
                                 <h5 class="number"><?= $total_withdrawal ?></h5>
                             </div>
                         </div>
@@ -110,15 +197,13 @@
                 </a>
             </div>
             <div class="col-lg-4 col-md-12">
-                <div class="card top_counter currency_state">
+                <div class="card top_counter currency_state grad-amber">
                     <a href="<?php echo base_url("oficer/loan_pending"); ?>"
                         style="text-decoration: none; color: inherit;">
                         <div class="body">
-                            <div class="icon"><img
-                                    src="https://www.wrraptheme.com/templates/lucid/html/assets/images/coin/neo.svg"
-                                    width="35" /></div>
+                            <div class="icon tone-amber"><?php echo ui_icon('file-plus'); ?></div>
                             <div class="content">
-                                <div class="text">Mikopo iliyoombwa</div>
+                                <div class="text"><?php echo lang('ui_loans_requested_amount'); ?></div>
                                 <h5 class="number"><?= number_format($pending_total) ?></h5>
                             </div>
                         </div>
@@ -126,255 +211,42 @@
                 </a>
             </div>
             <div class="col-lg-4 col-md-6">
-                <div class="card top_counter currency_state">
+                <div class="card top_counter currency_state grad-blue">
                     <a href="<?php echo base_url("oficer/disburse_loan"); ?>"
                         style="text-decoration: none; color: inherit;">
                         <div class="body">
-                            <div class="icon"><img
-                                    src="https://www.wrraptheme.com/templates/lucid/html/assets/images/coin/qtum.svg"
-                                    width="35" /></div>
+                            <div class="icon tone-blue"><?php echo ui_icon('credit-card'); ?></div>
                             <div class="content">
-                                <div class="text">Mikopo iliyopitishwa</div>
+                                <div class="text"><?php echo lang('ui_approved_amount'); ?></div>
                                 <h5 class="number"><?= number_format($total_disbrse->total_loan) ?></h5>
                             </div>
                         </div>
+                    </a>
                 </div>
-                </a>
             </div>
             <div class="col-lg-4 col-md-6">
-                <div class="card top_counter currency_state">
-                    <a href="<?php echo base_url("oficer/get_loan_withdrawal_data"); ?>"
-                        style="text-decoration: none; color: inherit;">
+                <div class="card top_counter currency_state grad-cyan">
+                    <a href="<?php echo base_url('oficer/get_today_receivable'); ?>" title="Marejesho yanayotarajiwa leo kwa mujibu wa kalenda ya mikopo">
                         <div class="body">
-                            <div class="icon"><img
-                                    src="https://www.wrraptheme.com/templates/lucid/html/assets/images/coin/stellar.svg"
-                                    width="35" /></div>
+                            <div class="icon tone-cyan"><?php echo ui_icon('calendar-check'); ?></div>
                             <div class="content">
-                                <div class="text">LEO GAWA</div>
-                                <h5 class="number"><?= number_format($total_loanwithdraw->total_loan_with) ?></h5>
+                                <div class="text"><?php echo lang('ui_card_expected'); ?></div>
+                                <h5 class="number"><small class="cur">TZS</small> <?= number_format($today_expected->amount) ?></h5>
+                                <div class="sub"><?php echo sprintf(lang('ui_sub_due_today'), number_format($today_expected->customers)); ?> &rarr;</div>
                             </div>
                         </div>
+                    </a>
                 </div>
-                </a>
-            </div>
-
-
-        </div>
-
-
-
-
-
-
-
-
-        <div class="container">
-            <div class="row clearfix">
-                <!-- First Grid Column -->
-                <div class="col-md-6 col-12">
-                    <div class="card">
-                        <div class="header">
-                            <h2>MALIPO YA LEO</h2>
-                        </div>
-                        <div class="body">
-                            <table class="table">
-                                <tbody>
-
-                                    <tr>
-                                        <td class="c">
-                                            <a href="<?php echo base_url("oficer/leo"); ?>"
-                                                style="display: block; color: inherit; text-decoration: none;">Leo</a>
-                                        </td>
-                                        <td class="align-right">
-                                            <a href="<?php echo base_url("oficer/leo"); ?>"
-                                                style="display: block; color: inherit; text-decoration: none;">
-                                                <span class="badge badge-seconday"><?= $leojumla->total_hai ?></span>
-                                                <span
-                                                    class="badge badge-success"><?= number_format($total_active->total_deposit) ?></span>
-                                            </a>
-                                        </td>
-                                    </tr>
-
-                                    <tr>
-                                        <td class="c">
-                                            <a href="<?php echo base_url("oficer/madeni"); ?>"
-                                                style="display: block; color: inherit; text-decoration: none;">Madeni
-                                                Sugu</a>
-                                        </td>
-                                        <?php $date = date("Y-m-d"); ?>
-                                        <?php $customer_deposit = $this->db->query("SELECT * FROM tbl_loans WHERE blanch_id = '$blanch_id'AND date_show = '$date' AND dep_status = 'close'"); ?>
-                                        <td class="align-right">
-                                            <a href="<?php echo base_url("oficer/madeni"); ?>"
-                                                style="display: block; color: inherit; text-decoration: none;">
-                                                <span
-                                                    class="badge badge-seconday"></span>
-                                                <span
-                                                    class="badge badge-danger"><?= number_format($deposit_out->total_out_dep) ?></span>
-                                            </a>
-                                        </td>
-                                    </tr>
-
-
-                                    <tr>
-                                        <td class="c">
-                                            <a href="<?php echo base_url("oficer/get_loan_withdrawal_data"); ?>"
-                                                style="display: block; color: inherit; text-decoration: none;">Gawa</a>
-                                        </td>
-                                        <td class="align-right">
-                                            <a href="<?php echo base_url("oficer/get_loan_withdrawal_data"); ?>"
-                                                style="display: block; color: inherit; text-decoration: none;">
-                                                <span class="badge badge-seconday"><?= $total_withdrawal ?></span>
-                                                <span
-                                                    class="badge badge-info"><?= number_format($total_loanwithdraw->total_loan_with) ?></span>
-                                            </a>
-                                        </td>
-                                    </tr>
-
-                                    <tr>
-                                        <td class="c">
-                                            <a href="<?php echo base_url("oficer/deducted_income"); ?>"
-                                                style="display: block; color: inherit; text-decoration: none;">Fomu</a>
-                                        </td>
-
-                                        <td class="align-right">
-                                            <a href="<?php echo base_url("oficer/deducted_income"); ?>"
-                                                style="display: block; color: inherit; text-decoration: none;">
-                                                <span class="badge badge-seconday"><?= $total_withdrawal ?></span>
-                                                <span
-                                                    class="badge badge-success"><?= number_format($total_deducted->total_deducted_fee) ?></span>
-                                            </a>
-                                        </td>
-                                    </tr>
-
-                                    <tr>
-                                        <td class="c">
-                                            <a href="<?php echo base_url("oficer/income_dashboard"); ?>"
-                                                style="display: block; color: inherit; text-decoration: none;">Faini</a>
-                                        </td>
-
-                                        <td class="align-right">
-                                            <a href="<?php echo base_url("oficer/income_dashboard"); ?>"
-                                                style="display: block; color: inherit; text-decoration: none;">
-
-                                                <span
-                                                    class="badge badge-danger"><?= number_format($total_receved->total_receved) ?></span>
-                                            </a>
-                                        </td>
-                                    </tr>
-
-
-
-
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                    
-                </div>
-
-                <!-- Second Grid Column -->
-                <div class="col-md-6 col-12">
-                    <div class="card">
-                        <div class="header">
-                            <h2>ZIADA</h2>
-                        </div>
-                        <div class="body">
-                            <table class="table">
-                            <tbody>
-
-                                    <tr>
-                                        <td class="c">
-                                            <a href="<?php echo base_url("oficer/loan_pending_time"); ?>"
-                                                style="display: block; color: inherit; text-decoration: none;">MALAZO</a>
-                                        </td>
-                                        <td class="align-right">
-                                            <a href="<?php echo base_url("oficer/loan_pending_time"); ?>"
-                                                style="display: block; color: inherit; text-decoration: none;">
-                                                <span
-                                                    class="badge badge-success"><?= number_format($total_pending->total_pending) ?></span>
-                                            </a>
-                                        </td>
-                                    </tr>
-
-                                    <tr>
-                                        <td class="c">
-                                            <a href="<?php echo base_url("oficer/oustand_loan"); ?>"
-                                                style="display: block; color: inherit; text-decoration: none;">MADENI
-                                                JUMLA</a>
-                                        </td>
-                                       <?php  $outstand = $this->queries->get_outstand_loanBranch($blanch_id);  ?>
-                                        <td class="align-right">
-                                            <a href="<?php echo base_url("oficer/oustand_loan"); ?>"
-                                                style="display: block; color: inherit; text-decoration: none;">
-                                                <span
-                                                    class="badge badge-danger"><?php echo number_format($outstand->total_outstand); ?></span>
-                                            </a>
-                                        </td>
-                                    </tr>
-
-                                    <tr>
-                                        <td class="c">
-                                            <a href=""
-                                                style="display: block; color: inherit; text-decoration: none;"> SUGU KESHO</a>
-                                        </td>
-                                        <?php $date = date("Y-m-d"); ?>
-                                        <?php $customer_deposit = $this->db->query("SELECT * FROM tbl_loans WHERE blanch_id = '$blanch_id'AND date_show = '$date' AND dep_status = 'close'"); ?>
-                                        <td class="align-right">
-                                            <a href=""
-                                                style="display: block; color: inherit; text-decoration: none;">
-                                                
-                                                <span
-                                                    class="badge badge-danger">SOON</span>
-                                            </a>
-                                        </td>
-                                    </tr>
-
-
-                                    <tr>
-                                        <td class="c">
-                                            <a href=""
-                                                style="display: block; color: inherit; text-decoration: none;">WATEJA WAPYA</a>
-                                        </td>
-                                        <td class="align-right">
-                                            <a href=""
-                                                style="display: block; color: inherit; text-decoration: none;">
-                                                
-                                                <span
-                                                    class="badge badge-info">SOON</span>
-                                            </a>
-                                        </td>
-                                    </tr>
-
-                                    <tr>
-                                        <td class="c">
-                                            <a href=""
-                                                style="display: block; color: inherit; text-decoration: none;">GAWA YA MWEZI</a>
-                                        </td>
-
-                                        <td class="align-right">
-                                            <a href=""
-                                                style="display: block; color: inherit; text-decoration: none;">
-                                               
-                                                <span
-                                                    class="badge badge-success">SOON</span>
-                                            </a>
-                                        </td>
-                                    </tr>
-
-                    
-
-
-
-
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-
-               
             </div>
         </div>
+
+
+
+
+
+
+
+
 
 
 
@@ -416,17 +288,67 @@
                             ?>
                             <?php //print_r($blanch_capital); ?>
                             <div class="body">
+                                <!-- Today's collections -->
                                 <div class="row clearfix">
-                                    <div class="col-md-3">
-                                        <div class="body bg-success text-light">
-
-                                            <h4><i
-                                                    class="icon-wallet"></i><?php echo number_format($blanch_capital->total_blanch_capital); ?>
-                                            </h4>
-                                            <span><?php echo $this->lang->line("branch_balance_menu"); ?></span>
+                                    <div class="col-lg-3 col-md-6">
+                                        <div class="card top_counter grad-cyan">
+                                            <a href="<?php echo base_url('oficer/today_received'); ?>" title="Marejesho yote yaliyopokelewa leo">
+                                                <div class="body">
+                                                    <div class="icon"><?php echo ui_icon('banknote'); ?></div>
+                                                    <div class="content">
+                                                        <div class="text"><?php echo lang('ui_card_payments_today'); ?></div>
+                                                        <h5 class="number"><small class="cur">TZS</small> <?= number_format($today_payments->total_amount) ?></h5>
+                                                        <div class="sub"><?php echo sprintf(lang('ui_sub_payments_customers'), number_format($today_payments->total_payments), number_format($today_payments->total_customers)); ?> &rarr;</div>
+                                                    </div>
+                                                </div>
+                                            </a>
                                         </div>
                                     </div>
-                                 <div class="col-md-3">
+                                    <div class="col-lg-3 col-md-6">
+                                        <div class="card top_counter grad-green">
+                                            <a href="<?php echo base_url('oficer/today_received'); ?>" title="Wateja wenye mikopo inayoendelea (si sugu) waliolipa leo">
+                                                <div class="body">
+                                                    <div class="icon"><?php echo ui_icon('users'); ?></div>
+                                                    <div class="content">
+                                                        <div class="text"><?php echo lang('ui_card_active_paid'); ?></div>
+                                                        <h5 class="number"><?= number_format($today_payments->active_customers) ?> <small class="cur"><?php echo lang('ui_unit_customers'); ?></small></h5>
+                                                        <div class="sub">TZS <?= number_format($today_payments->active_amount) ?> &rarr;</div>
+                                                    </div>
+                                                </div>
+                                            </a>
+                                        </div>
+                                    </div>
+                                    <div class="col-lg-3 col-md-6">
+                                        <div class="card top_counter grad-rose">
+                                            <a href="<?php echo base_url('oficer/today_received'); ?>" title="Wateja wenye madeni sugu (default) waliolipa leo">
+                                                <div class="body">
+                                                    <div class="icon"><?php echo ui_icon('alert-circle'); ?></div>
+                                                    <div class="content">
+                                                        <div class="text"><?php echo lang('ui_card_default_paid'); ?></div>
+                                                        <h5 class="number"><?= number_format($today_payments->default_customers) ?> <small class="cur"><?php echo lang('ui_unit_customers'); ?></small></h5>
+                                                        <div class="sub">TZS <?= number_format($today_payments->default_amount) ?> &rarr;</div>
+                                                    </div>
+                                                </div>
+                                            </a>
+                                        </div>
+                                    </div>
+                                    <div class="col-lg-3 col-md-6">
+                                        <div class="card top_counter grad-red">
+                                            <a href="<?php echo base_url('oficer/income_dashboard'); ?>" title="Faini (penalt) zilizolipwa leo">
+                                                <div class="body">
+                                                    <div class="icon"><?php echo ui_icon('alert-triangle'); ?></div>
+                                                    <div class="content">
+                                                        <div class="text"><?php echo lang('ui_card_penalty'); ?></div>
+                                                        <h5 class="number"><small class="cur">TZS</small> <?= number_format($penalty_today->amount) ?></h5>
+                                                        <div class="sub"><?php echo sprintf(lang('ui_sub_customers_paid'), number_format($penalty_today->customers)); ?> &rarr;</div>
+                                                    </div>
+                                                </div>
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row clearfix">
+                                 <div class="col-md-4">
                                         <div class="body bg-info text-light">
                                             <h4><i
                                                     class="icon-wallet"></i><?php echo number_format($disburse_loan->total_loanAprove); ?>
@@ -434,7 +356,7 @@
                                             <span><?php echo $this->lang->line("disburse_loan_menu"); ?></span>
                                         </div>
                                     </div>
-                                    <div class="col-md-3">
+                                    <div class="col-md-4">
                                         <div class="body bg-primary text-light">
                                             <h4><i
                                                     class="icon-wallet"></i><?php echo number_format($disburse_loan->total_loanInt); ?>
@@ -442,7 +364,7 @@
                                             <span><?php echo $this->lang->line("expectation_menu"); ?></span>
                                         </div>
                                     </div>
-                                    <div class="col-md-3">
+                                    <div class="col-md-4">
                                         <div class="body bg-danger text-light">
                                             <h4><i
                                                     class="icon-wallet"></i><?php echo number_format($outstand->total_outstand); ?>
@@ -519,19 +441,6 @@
                             </div>
                         </a>
                     </div>
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <a href="<?php echo base_url("oficer/disburse_loan"); ?>">
-                            <div class="card instagram-widget">
-                                <div class="icon"><img src="<?php echo base_url() ?>assets/img/aproveds.jpg"
-                                        style="width: 44px; height: 44px;"></div>
-                                <div class="content">
-                                    <div class="text" style="color:black"><?php echo $this->lang->line("loanAproved_menu"); ?>
-                                    </div>
-                                    <!-- <div class="number">231</div> -->
-                                </div>
-                            </div>
-                        </a>
-                    </div>
 
 
                     <div class="col-lg-2 col-md-4 col-6">
@@ -550,32 +459,6 @@
 
                 <?php } elseif ($empl_priv_datas->privillage == 'teller') {
                     ?>
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <a href="<?php echo base_url("oficer/teller_dashboard") ?>">
-                            <div class="card twitter-widget">
-                                <div class="icon"><img src="<?php echo base_url() ?>assets/img/deposit.jpg"
-                                        style="width: 44px; height: 44px;"></div>
-                                <div class="content">
-                                    <div class="text" style="color:black;"><?php echo $this->lang->line("deposit_menu"); ?>
-                                    </div>
-                                    <!-- <div class="number">31</div> -->
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <a href="<?php echo base_url("oficer/teller_dashboard") ?>">
-                            <div class="card google-widget">
-                                <div class="icon"><img src="<?php echo base_url() ?>assets/img/withdrawal.png"
-                                        style="width: 44px; height: 44px;"></div>
-                                <div class="content">
-                                    <div class="text" style="color:black;"><?php echo $this->lang->line("withdrawal_menu"); ?>
-                                    </div>
-                                    <!-- <div class="number">254</div> -->
-                                </div>
-                            </div>
-                        </a>
-                    </div>
                 <?php } elseif ($empl_priv_datas->privillage == 'expenses') {
                     ?>
                     <div class="col-lg-2 col-md-4 col-6">
@@ -593,140 +476,14 @@
                     </div>
                 <?php } elseif ($empl_priv_datas->privillage == 'report') {
                     ?>
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <a href="<?php echo base_url("oficer/daily_report"); ?>">
-                            <div class="card linkedin-widget">
-                                <div class="icon"><img src="<?php echo base_url() ?>assets/img/daily.png"
-                                        style="width: 44px; height: 44px;"></div>
-                                <div class="content">
-                                    <div class="text" style="color:black"><?php echo $this->lang->line("Daily_report_menu"); ?>
-                                    </div>
-                                    <!-- <div class="number">2510</div> -->
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <a href="<?php echo base_url("oficer/cash_transaction"); ?>">
-                            <div class="card facebook-widget">
-                                <div class="icon"><img src="<?php echo base_url() ?>assets/img/transaction.png"
-                                        style="width: 44px; height: 44px;"></div>
-                                <div class="content">
-                                    <div class="text" style="color:black;"><?php echo $this->lang->line("transaction_menu"); ?>
-                                    </div>
-                                    <!-- <div class="number">123</div> -->
-                                </div>
-                            </div>
-                        </a>
-                    </div>
 
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <a href="<?php echo base_url("oficer/loan_pending_time"); ?>">
-                            <div class="card instagram-widget">
-                                <div class="icon"><img src="<?php echo base_url() ?>assets/img/default.jpeg"
-                                        style="width: 44px; height: 44px;"></div>
-                                <div class="content">
-                                    <div class="text" style="color:black;"><?php echo $this->lang->line("pending_menu") ?></div>
-                                    <!-- <div class="number">231</div> -->
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <a href="<?php echo base_url("oficer/get_today_receivable"); ?>">
-                            <div class="card twitter-widget">
-                                <div class="icon"><img src="<?php echo base_url() ?>assets/img/receivable.png"
-                                        style="width: 44px; height: 44px;"></div>
-                                <div class="content">
-                                    <div class="text" style="color:black;"><?php echo $this->lang->line("receivable_menu") ?>
-                                    </div>
-                                    <!-- <div class="number">31</div> -->
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <a href="<?php echo base_url("oficer/today_received"); ?>">
-                            <div class="card google-widget">
-                                <div class="icon"><img src="<?php echo base_url() ?>assets/img/received.png"
-                                        style="width: 44px; height: 44px;"></div>
-                                <div class="content">
-                                    <div class="text" style="color:black;"><?php echo $this->lang->line("received_menu"); ?>
-                                        &nbsp;&nbsp;&nbsp;</div>
-                                    <!-- <div class="number" style="color:green;">1,000,000,000</div> -->
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <a href="<?php echo base_url("oficer/get_loan_withdrawal_data"); ?>">
-                            <div class="card linkedin-widget">
-                                <div class="icon"><img src="<?php echo base_url() ?>assets/img/withdrawal.png"
-                                        style="width: 44px; height: 44px;"></div>
-                                <div class="content">
-                                    <div class="text" style="color:black;"><?php echo $this->lang->line("loan_with_menu"); ?>
-                                    </div>
-                                    <!-- <div class="number">2510</div> -->
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <a href="<?php echo base_url("oficer/oustand_loan"); ?>">
-                            <div class="card behance-widget">
-                                <div class="icon"><img src="<?php echo base_url() ?>assets/img/default.jpeg"
-                                        style="width: 44px; height: 44px;"></div>
-                                <div class="content">
-                                    <div class="text" style="color:black;"><?php echo $this->lang->line("outstand_menu"); ?>
-                                    </div>
-                                    <!-- <div class="number">121</div> -->
-                                </div>
-                            </div>
-                        </a>
-                    </div>
                 <?php } elseif ($empl_priv_datas->privillage == 'store') {
                     ?>
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <a href="<?php echo base_url("oficer/deposit_stoo"); ?>">
-                            <div class="card twitter-widget">
-                                <div class="icon"><img src="<?php echo base_url() ?>assets/img/stoo.png"
-                                        style="width: 44px; height: 44px;"></div>
-                                <div class="content">
-                                    <div class="text" style="color:black"><?php echo $this->lang->line("store_menu"); ?></div>
-                                    <!-- <div class="number">1</div> -->
-                                </div>
-                            </div>
-                        </a>
-                    </div>
                 <?php } elseif ($empl_priv_datas->privillage == 'income') {
                     ?>
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <a href="<?php echo base_url("oficer/income_dashboard"); ?>">
-                            <div class="card twitter-widget">
-                                <div class="icon"><img src="<?php echo base_url() ?>assets/img/income.png"
-                                        style="width: 44px; height: 44px;"></div>
-                                <div class="content">
-                                    <div class="text" style="color:black;"><?php echo $this->lang->line("income_menu") ?></div>
-                                    <!-- <div class="number">31</div> -->
-                                </div>
-                            </div>
-                        </a>
-                    </div>
 
                 <?php } elseif ($empl_priv_datas->privillage == 'saving') {
                     ?>
-                    <div class="col-lg-2 col-md-4 col-6">
-                        <a href="<?php echo base_url("oficer/saving_deposit"); ?>">
-                            <div class="card twitter-widget">
-                                <div class="icon"><img src="<?php echo base_url() ?>assets/img/saving.png"
-                                        style="width: 44px; height: 44px;"></div>
-                                <div class="content">
-                                    <div class="text" style="color:black;"><?php echo $this->lang->line("saving_menu"); ?></div>
-                                    <!-- <div class="number">31</div> -->
-                                </div>
-                            </div>
-                        </a>
-                    </div>
 
                 <?php } ?>
 

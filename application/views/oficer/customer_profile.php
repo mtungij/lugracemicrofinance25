@@ -51,33 +51,7 @@
 <div class="row clearfix">
 <div class="col-lg-12 col-md-12">
 
-<div class="card">
-<div class="row profile_state">
-
-    <div class="col-lg-4 col-4">
-    
-    </div>
-<div class="col-lg-8 col-8">
-    <div class="body">
-       <!--  <i class="fa fa-thumbs-up"></i> -->
-         <div class="profile-image"> 
-            <?php if ($customer_profile->passport == TRUE) {
-          ?>
-           <img src="<?php echo base_url().$customer_profile->passport; ?>" class="img-thumbnail" alt="customer image" style="width: 130px;height: 130px;">
-          <?php }else{ ?> 
-            <img src="<?php echo base_url().'assets/img/male.jpeg'; ?>" class="img-thumbnail" alt="customer image" style="width: 130px;height: 130px;">
-            <?php } ?>          </div>
-        <!-- <small><?php echo $customer_profile->f_name; ?> <?php echo $customer_profile->m_name; ?> <?php echo $customer_profile->l_name; ?></small> -->
-    </div>
-</div>
-<div class="col-lg-2 col-2">
-    
-</div>
-
-</div>
-</div>
-
-
+<?php $cc_customer = $customer_profile; $cc_guarantors = $sponser; include(APPPATH . 'views/oficer/incs/customer_card.php'); ?>
 
 <div class="card">
 <div class="body">
@@ -88,7 +62,7 @@
 
      <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#passport">Passport</a></li>
     
-    <li class="nav-item"><a class="nav-link"href="<?php echo base_url("admin/all_customer"); ?>">Back</a>
+    <li class="nav-item"><a class="nav-link"href="<?php echo base_url("oficer/all_customer"); ?>">Back</a>
     </li>
 </ul>
 </div>

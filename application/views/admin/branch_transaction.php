@@ -30,9 +30,10 @@
         <div class="row clearfix">
             <div class="col-lg-12">
                 <div class="card">
-                    <div class="header">
+                    <div class="header d-flex flex-wrap align-items-center justify-content-between" style="gap:10px">
                         <?php $date = date("Y-m-d"); ?>
-                        <h2>Branch Transaction / <?php echo $date; ?></h2>
+                        <h2 class="mb-0">Branch Transaction / <?php echo $date; ?></h2>
+                        <?php $pdf_url = base_url('admin/report_pdf/branch_transactions'); $pdf_with_date = true; include APPPATH . 'views/admin/reports/_pdf_button.php'; ?>
                     </div>
                     <div class="body">
                         <div class="table-responsive">

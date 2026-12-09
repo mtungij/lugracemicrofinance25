@@ -60,6 +60,27 @@ class Admin extends CI_Controller {
   $total_interest_monthly = $this->queries->get_total_loan_interest_current_month($comp_id);
   $montly_interest = $this->queries->get_interest_of_current_month($comp_id);
   $customer_monthly = $this->queries->get_customer_withdrawal_current_month($comp_id);
+  $today_expected = $this->queries->get_today_expected_collection($comp_id);
+  $upcoming_deadlines = $this->queries->get_upcoming_loan_deadlines($comp_id, 7);
+  $upcoming_summary = (object) [
+      'customers' => count(array_unique(array_column($upcoming_deadlines, 'customer_id'))),
+      'loans'     => count($upcoming_deadlines),
+      'balance'   => array_sum(array_column($upcoming_deadlines, 'balance')),
+  ];
+  $finished_not_borrowed = count($this->queries->get_finished_not_reborrowed($comp_id, 14));
+  $paid_ahead_rows = $this->queries->get_customers_paid_ahead($comp_id);
+  $paid_ahead = (object) [
+      'customers' => count(array_unique(array_column($paid_ahead_rows, 'customer_id'))),
+      'amount'    => array_sum(array_column($paid_ahead_rows, 'advance')),
+  ];
+  $loan_requests = $this->queries->get_loan_status_summary($comp_id, 'open');
+  $approved_loans = $this->queries->get_loan_status_summary($comp_id, 'aproved');
+  $penalty_today = $this->queries->get_penalty_paid_today($comp_id);
+  $missed_rows = $this->queries->get_missed_yesterday($comp_id);
+  $missed_yesterday = (object) [
+      'customers' => count(array_unique(array_column($missed_rows, 'customer_id'))),
+      'amount'    => array_sum(array_column($missed_rows, 'shortfall')),
+  ];
   $total_withdraw_last_month = $this->queries-> get_total_withdrawal_last_month($comp_id);
   $monthly_income = $this ->queries->get_monthly_income_detail($comp_id);
   $total_monthly_income =$this->queries->get_sum_monthly_income($comp_id);
@@ -90,7 +111,7 @@ class Admin extends CI_Controller {
 // 	              exit();
 	$this->load->view('admin/index',['receivable_total'=>$receivable_total,'total_received'=>$total_received,'total_loan_pending'=>$total_loan_pending,'total_loanWithdrawal'=>$total_loanWithdrawal,'today_penart'=>$today_penart,'prepaid_today'=>$prepaid_today,'total_received'=>$total_received,'prepaid_today'=>$prepaid_today,'total_loan_fee'=>$total_loan_fee,'today_income'=>$today_income,'toay_expences'=>$toay_expences,'total_capital'=>$total_capital,'out_float'=>$out_float,'cash_bank'=>$cash_bank,'principal_loan'=>$principal_loan,'done_loan'=>$done_loan,'total_expect'=>$total_expect,'total_receved'=>$total_receved,'cash_depost'=>$cash_depost,'cash_income'=>$cash_income,'cash_expences'=>$cash_expences,'blanch'=>$blanch,'total_remain'=>$total_remain,'today_total_loan_pend'=>$today_total_loan_pend,'loanAprove'=>$loanAprove,'withdrawal'=>$withdrawal,'loan_depost'=>$loan_depost,'receive_Amount'=>$receive_Amount,'loan_fee'=>$loan_fee,'request_expences'=>$request_expences,'sum_comp_capital'=>$sum_comp_capital,'total_deducted_balance'=>$total_deducted_balance,'total_non'=>$total_non,
   'blanch_capital_circle'=>$blanch_capital_circle,
-  'account_capital'=>$account_capital , 'total_loan_with' =>$total_loan_with,
+  'account_capital'=>$account_capital , 'total_loan_with' =>$total_loan_with, 'today_expected'=>$today_expected, 'upcoming_summary'=>$upcoming_summary, 'finished_not_borrowed'=>$finished_not_borrowed, 'paid_ahead'=>$paid_ahead, 'loan_requests'=>$loan_requests, 'approved_loans'=>$approved_loans, 'penalty_today'=>$penalty_today, 'missed_yesterday'=>$missed_yesterday,
   'montly_interest' => $montly_interest, 'customer_monthly' =>$customer_monthly,
   'total_monthly_income' =>$total_monthly_income ,
   'today_deposit'=> $today_deposit,
@@ -160,7 +181,10 @@ class Admin extends CI_Controller {
 		// print_r($compdata);
 		//         exit();
 
-		$this->load->view('admin/setting',['compdata'=>$compdata,'region'=>$region]);
+		// Managers (employees with position 22) see their own name on this page.
+		$empl_id = $this->session->userdata('empl_id');
+		$empl_data = $empl_id ? $this->queries->get_employee_data($empl_id) : null;
+		$this->load->view('admin/setting',['compdata'=>$compdata,'region'=>$region,'empl_data'=>$empl_data]);
 	}
 
 
@@ -766,51 +790,139 @@ $sqldata="UPDATE `tbl_ac_company` SET `comp_balance`= '$total_remain' WHERE  `tr
 	}
 
 
+	// Register Staff form.
 	public function employee(){
 		$this->load->model('queries');
 		$comp_id = $this->session->userdata('comp_id');
-		$blanch = $this->queries->get_blanch($comp_id);
-		$position = $this->queries->get_position();
-		$employee = $this->queries->get_employee($comp_id);
-		 //  echo "<pre>";
-		 // print_r($employee);
-		 // echo "</pre>";
-		 //   exit();
-		$this->load->view('admin/employee',['blanch'=>$blanch,'position'=>$position,'employee'=>$employee]);
+		$this->load->view('admin/employee', array(
+			'blanch' => $this->queries->get_blanch($comp_id),
+			'position' => $this->queries->get_position(),
+			'banks' => $this->employee_banks(),
+			'perm_keys' => admin_perm_keys(),
+			'my_perms' => admin_session_perms(),
+			'zone_pos' => zone_ready() ? zone_position_id() : 0,
+			'errors' => (array) $this->session->flashdata('emp_errors'),
+			'old' => (array) $this->session->flashdata('emp_old'),
+		));
 	}
 
+	private function employee_banks(){
+		return array('NMB', 'CRDB', 'NBC', 'TPB', 'EQTY', 'ABSA', 'STANBIC', 'DTB', 'EXIM', 'AZANIA', 'AKIBA', 'MOBILE MONEY', 'CASH');
+	}
+
+	// Saves a new employee. Only known fields are taken from the form; the
+	// company always comes from the session.
 	public function create_employee(){
-		$this->form_validation->set_rules('comp_id','company','required');
-		$this->form_validation->set_rules('blanch_id','blanch','required');
-		$this->form_validation->set_rules('ac_status','Acount status','required');
-		$this->form_validation->set_rules('empl_name','Empl name','required');
-		$this->form_validation->set_rules('empl_no','phone number','required');
-		$this->form_validation->set_rules('empl_email','Email','required');
-		$this->form_validation->set_rules('position_id','position','required');
-		$this->form_validation->set_rules('salary','salary','required');
-		$this->form_validation->set_rules('pays','pays','required');
-		$this->form_validation->set_rules('username','username','required');
-		$this->form_validation->set_rules('pay_nssf','pay nssf','required');
-		$this->form_validation->set_rules('bank_account','bank account','required');
-		$this->form_validation->set_rules('account_no','account no','required');
-		$this->form_validation->set_rules('password','password','required');
-		$this->form_validation->set_error_delimiters('<div class="text-danger">','</div>');
-		if ($this->form_validation->run()) {
-			$data = $this->input->post();
-			$data['password'] = sha1($this->input->post('password'));
-			  //  echo "<pre>";
-			  // print_r($data);
-			  // echo "</pre>";
-			  //    exit();
-			$this->load->model('queries');
-			if ($this->queries->insert_employee($data)) {
-				 $this->session->set_flashdata('massage','Eployee Registered successfully Password = 1234');
-			}else{
-				$this->session->set_flashdata('error','Failed');
-			}
+		if ($this->input->method() !== 'post') { return redirect('admin/employee'); }
+		$comp_id = (int) $this->session->userdata('comp_id');
+		$in = function ($k) { return trim((string) $this->input->post($k)); };
+		$errors = array();
+
+		$name = preg_replace('/\s+/u', ' ', $in('empl_name'));
+		if ($name === '' || mb_strlen($name) > 120) { $errors['empl_name'] = lang('ui_emp_err_name'); }
+
+		$phone = tz_phone_normalize($in('empl_no'));
+		$phone_local = $phone ? '0' . substr($phone, 3) : null;
+		if (!$phone) {
+			$errors['empl_no'] = lang('ui_phone_invalid');
+		} elseif ($this->db->where_in('empl_no', array($phone_local, $phone, '+' . $phone, substr($phone, 3)))->count_all_results('tbl_employee')) {
+			$errors['empl_no'] = lang('ui_emp_err_phone_taken');
+		}
+
+		$email = $in('empl_email');
+		if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { $errors['empl_email'] = lang('ui_emp_err_email'); }
+
+		$blanch_id = (int) $this->input->post('blanch_id');
+		if (!$blanch_id || !$this->db->where(array('blanch_id' => $blanch_id, 'comp_id' => $comp_id))->count_all_results('tbl_blanch')) {
+			$errors['blanch_id'] = lang('ui_emp_err_branch');
+		}
+
+		$position_id = (int) $this->input->post('position_id');
+		if (!$position_id || !$this->db->where(array('position_id' => $position_id, 'position_status' => 'open'))->count_all_results('tbl_position')) {
+			$errors['position_id'] = lang('ui_emp_err_position');
+		}
+
+		// Admin and zone manager: the system access (permissions) chosen on the form.
+		$perms = array();
+		if (admin_access_position($position_id)) {
+			// perms[key][] = view | add | edit | ...; never more than the logged-in admin has,
+			// and for a zone manager only the parts that work on their branches.
+			$perms = array_intersect_key(admin_grantable_levels((array) $this->input->post('perms')), admin_perm_keys_for($position_id));
+			if (!$perms) { $errors['perms'] = lang('ui_perm_err_none'); }
+		}
+
+		// Zone manager: the branches they will supervise (their own branch is always one).
+		$zone_ids = array();
+		if (zone_is_manager_position($position_id)) {
+			$zone_ids = zone_clean_ids($this->input->post('zone_branches'), $comp_id);
+			if ($blanch_id && !in_array($blanch_id, $zone_ids, true)) { $zone_ids[] = $blanch_id; }
+			if (count($zone_ids) < 2) { $errors['zone_branches'] = lang('ui_zone_err_min'); }
+		}
+
+		$username = preg_replace('/\s+/u', ' ', $in('username'));
+		if (mb_strlen($username) < 2 || mb_strlen($username) > 120 || preg_match('/[\x00-\x1F<>]/', $username)) {
+			$errors['username'] = lang('ui_emp_err_username');
+		} elseif ($this->db->where(array('comp_id' => $comp_id, 'username' => $username))->count_all_results('tbl_employee')) {
+			$errors['username'] = lang('ui_emp_err_username_taken');
+		}
+
+		$sex = $in('empl_sex');
+		if (!in_array($sex, array('male', 'female'), true)) { $errors['empl_sex'] = lang('ui_emp_err_gender'); }
+
+		$bank = $in('bank_account');
+		if (!in_array($bank, $this->employee_banks(), true)) { $errors['bank_account'] = lang('ui_emp_err_bank'); }
+
+		$account_no = $in('account_no');
+		if ($bank !== 'CASH' && $account_no === '') { $errors['account_no'] = lang('ui_emp_err_account_no'); }
+
+		$money = function ($v) { $v = str_replace(array(',', ' '), '', (string) $v); return ($v !== '' && is_numeric($v) && $v >= 0) ? round((float) $v, 2) : false; };
+		$salary = $money($in('salary'));
+		if ($salary === false) { $errors['salary'] = lang('ui_emp_err_amount'); }
+		$allowance = $in('daily_allowance') === '' ? 0 : $money($in('daily_allowance'));
+		if ($allowance === false) { $errors['daily_allowance'] = lang('ui_emp_err_amount'); }
+
+		$pays = $in('pays') === 'yes' ? 'yes' : 'no';
+		$nssf = $in('pay_nssf') === 'yes' ? 'yes' : 'no';
+
+		$password = (string) $this->input->post('password');
+		if (strlen($password) < 6) {
+			$errors['password'] = lang('ui_emp_err_password');
+		} elseif (!hash_equals($password, (string) $this->input->post('password_confirm'))) {
+			$errors['password_confirm'] = lang('ui_emp_err_password_match');
+		}
+
+		if ($errors) {
+			$old = $this->input->post();
+			unset($old['password'], $old['password_confirm']);
+			$this->session->set_flashdata('emp_errors', $errors);
+			$this->session->set_flashdata('emp_old', $old);
 			return redirect('admin/employee');
 		}
-		$this->employee();
+
+		$ok = $this->db->insert('tbl_employee', array(
+			'comp_id' => $comp_id,
+			'blanch_id' => $blanch_id,
+			'empl_name' => $name,
+			'username' => $username,
+			'empl_sex' => $sex,
+			'empl_no' => $phone_local,
+			'empl_email' => $email,
+			'position_id' => $position_id,
+			'salary' => $salary,
+			'daily_allowance' => $allowance,
+			'pays' => $pays,
+			'pay_nssf' => $nssf,
+			'bank_account' => $bank,
+			'account_no' => $account_no,
+			'ac_status' => 'empl',
+			'empl_status' => 'open',
+			'password' => password_hash($password, PASSWORD_DEFAULT),
+		));
+		$new_id = $ok ? (int) $this->db->insert_id() : 0;
+		if ($ok && admin_access_position($position_id)) { admin_save_perms($new_id, $comp_id, $perms); }
+		if ($ok && $zone_ids) { zone_save($new_id, $comp_id, $zone_ids); }
+		$this->session->set_flashdata($ok ? 'massage' : 'error', $ok ? sprintf(lang('ui_emp_saved'), $name) : lang('ui_emp_failed'));
+		return redirect('admin/employee');
 	}
 
 
@@ -828,13 +940,21 @@ $sqldata="UPDATE `tbl_ac_company` SET `comp_balance`= '$total_remain' WHERE  `tr
 		$this->form_validation->set_rules('account_no','account no','required');
 		$this->form_validation->set_error_delimiters('<div class="text-danger">','</div>');
 		if ($this->form_validation->run()) {
-			$data = $this->input->post();
-			  //  echo "<pre>";
-			  // print_r($data);
-			  // echo "</pre>";
-			  //    exit();
+			$comp_id = (int) $this->session->userdata('comp_id');
+			if (!$this->db->where(array('empl_id' => (int) $empl_id, 'comp_id' => $comp_id))->count_all_results('tbl_employee')) { show_404(); }
+			$data = array();
+			foreach (array('blanch_id', 'empl_name', 'empl_no', 'empl_email', 'empl_sex', 'position_id', 'salary', 'daily_allowance', 'pays', 'username', 'pay_nssf', 'bank_account', 'account_no') as $f) {
+				if ($this->input->post($f) !== null) { $data[$f] = trim((string) $this->input->post($f)); }
+			}
+			if (isset($data['blanch_id']) && !$this->db->where(array('blanch_id' => (int) $data['blanch_id'], 'comp_id' => $comp_id))->count_all_results('tbl_blanch')) { show_error(lang('ui_emp_err_branch'), 400); }
+			if (isset($data['daily_allowance']) && $data['daily_allowance'] === '') { $data['daily_allowance'] = null; }
 			$this->load->model('queries');
 			if ($this->queries->update_employee($empl_id,$data)) {
+				// A zone manager always supervises their own branch.
+				$emp = $this->db->where(array('empl_id' => (int) $empl_id, 'comp_id' => $comp_id))->get('tbl_employee')->row();
+				if ($emp && zone_is_manager_position($emp->position_id) && !in_array((int) $emp->blanch_id, zone_branch_ids($emp->empl_id, $comp_id), true)) {
+					$this->db->insert('tbl_employee_zone', array('empl_id' => (int) $emp->empl_id, 'blanch_id' => (int) $emp->blanch_id, 'comp_id' => $comp_id));
+				}
 				 $this->session->set_flashdata('massage','Eployee updated successfully');
 			}else{
 				$this->session->set_flashdata('error','Failed');
@@ -844,7 +964,52 @@ $sqldata="UPDATE `tbl_ac_company` SET `comp_balance`= '$total_remain' WHERE  `tr
 		$this->employee();
 	}
 
+	/**
+	 * Moves an officer (any position but admin) to another branch of the company.
+	 * The customers and loans they handled stay in the old branch. A logged-in
+	 * officer picks up the new branch on their next page (Oficer::__construct).
+	 */
+	public function transfer_employee_branch($empl_id){
+		if ($this->input->method() !== 'post') { show_404(); }
+		$comp_id = (int) $this->session->userdata('comp_id');
+		$emp = $this->db->where(array('empl_id' => (int) $empl_id, 'comp_id' => $comp_id))->get('tbl_employee')->row();
+		if (!$emp || (string) $emp->position_id === '22') { show_404(); }
+		$to = (int) $this->input->post('blanch_id');
+		$branch = $this->db->where(array('blanch_id' => $to, 'comp_id' => $comp_id))->get('tbl_blanch')->row();
+		if (!$branch) {
+			$this->session->set_flashdata('error', lang('ui_emp_err_branch'));
+		} elseif ((int) $emp->blanch_id === $to) {
+			$this->session->set_flashdata('error', lang('ui_tr_same'));
+		} else {
+			$this->db->where('empl_id', (int) $emp->empl_id)->update('tbl_employee', array('blanch_id' => $to));
+			// A zone manager keeps supervising their new branch.
+			if (zone_is_manager_position($emp->position_id) && !in_array($to, zone_branch_ids($emp->empl_id, $comp_id), true)) {
+				$this->db->insert('tbl_employee_zone', array('empl_id' => (int) $emp->empl_id, 'blanch_id' => $to, 'comp_id' => $comp_id));
+			}
+			$this->session->set_flashdata('massage', sprintf(lang('ui_tr_done'), $emp->empl_name, $branch->blanch_name));
+		}
+		return redirect('admin/all_employee');
+	}
+
+	/** Zone manager: the branches they supervise (POST zone_branches[]). */
+	public function save_zone_branches($empl_id){
+		if ($this->input->method() !== 'post') { show_404(); }
+		$comp_id = (int) $this->session->userdata('comp_id');
+		$emp = $this->db->where(array('empl_id' => (int) $empl_id, 'comp_id' => $comp_id))->get('tbl_employee')->row();
+		if (!$emp || !zone_is_manager_position($emp->position_id)) { show_404(); }
+		$ids = zone_clean_ids($this->input->post('zone_branches'), $comp_id);
+		if (!in_array((int) $emp->blanch_id, $ids, true)) { $ids[] = (int) $emp->blanch_id; }
+		if (count($ids) < 2) {
+			$this->session->set_flashdata('error', lang('ui_zone_err_min'));
+		} else {
+			zone_save($emp->empl_id, $comp_id, $ids);
+			$this->session->set_flashdata('massage', sprintf(lang('ui_zone_saved'), $emp->empl_name, count($ids)));
+		}
+		return redirect('admin/all_employee');
+	}
+
 	public function delete_employee($empl_id){
+		if (!$this->db->where(array('empl_id' => (int) $empl_id, 'comp_id' => (int) $this->session->userdata('comp_id')))->count_all_results('tbl_employee')) { show_404(); }
 		$this->load->model('queries');
 		if($this->queries->remove_employee($empl_id));
 		 $this->session->set_flashdata('massage','Data Deleted successfully');
@@ -859,11 +1024,12 @@ $sqldata="UPDATE `tbl_ac_company` SET `comp_balance`= '$total_remain' WHERE  `tr
 		$all_employee = $this->queries->get_Allemployee($comp_id);
 		$blanch = $this->queries->get_blanch($comp_id);
 		$position = $this->queries->get_position();
-		  //    echo "<pre>";
-		  // print_r($data);
-		  //  echo "</pre>";
-		  //      exit();
-		$this->load->view('admin/all_employee',['all_employee'=>$all_employee,'blanch'=>$blanch,'position'=>$position]);
+		// Zone managers: blanch_id list per employee.
+		$zones = array();
+		if (zone_ready()) {
+			foreach ($this->db->where('comp_id', (int) $comp_id)->get('tbl_employee_zone')->result() as $z) { $zones[(int) $z->empl_id][] = (int) $z->blanch_id; }
+		}
+		$this->load->view('admin/all_employee',['all_employee'=>$all_employee,'blanch'=>$blanch,'position'=>$position,'zones'=>$zones,'zone_pos'=>zone_ready() ? zone_position_id() : 0]);
 	}
 
 
@@ -1097,30 +1263,39 @@ $sqldata="UPDATE `tbl_ac_company` SET `comp_balance`= '$total_remain' WHERE  `tr
 
 
   public function create_customer(){
-    $this->form_validation->set_rules('comp_id','company','required');
-    $this->form_validation->set_rules('blanch_id','blanch','required');
-    $this->form_validation->set_rules('f_name','First name','required');
-    $this->form_validation->set_rules('m_name','Middle name','required');
-    $this->form_validation->set_rules('l_name','Last name','required');
-    $this->form_validation->set_rules('gender','gender','required');
-    $this->form_validation->set_rules('date_birth','date_birth','required');
-    $this->form_validation->set_rules('phone_no','phone number','required');
-    $this->form_validation->set_rules('region_id','region','required');
-    $this->form_validation->set_rules('district','district','required');
-    $this->form_validation->set_rules('ward','ward','required');
-    $this->form_validation->set_rules('street','street','required');
-    $this->form_validation->set_rules('age','age','required');
-    $this->form_validation->set_rules('reg_date','reg_date','required');
-    $this->form_validation->set_rules('empl_id','Employee','required');
-    $this->form_validation->set_error_delimiters('<div class="text-danger">','</div>');
-
-    if ($this->form_validation->run()) {
+        // Field labels follow the current language; every error is shown on the form.
+        $this->form_validation->set_rules('comp_id','company','required');
+        $this->form_validation->set_rules('blanch_id', lang('branch_menu'), 'required');
+        $this->form_validation->set_rules('f_name', lang('first_name_menu'), 'trim|required');
+        $this->form_validation->set_rules('m_name', lang('midle_name_menu'), 'trim|required');
+        $this->form_validation->set_rules('l_name', lang('last_name_menu'), 'trim|required');
+        $this->form_validation->set_rules('gender', lang('gender_menu'), 'required');
+        $this->form_validation->set_rules('date_birth', lang('date_birth_menu'), 'required');
+        $this->form_validation->set_rules('phone_no', lang('phone_number_menu'), array(
+            'trim', 'required',
+            array('tz_phone', function ($v) { return $v === '' || tz_phone_normalize($v) !== FALSE; }),
+        ));
+        $this->form_validation->set_rules('region_id','region','required');
+        $this->form_validation->set_rules('district', lang('district_menu'), 'trim|required');
+        $this->form_validation->set_rules('ward', lang('ward_menu'), 'trim|required');
+        $this->form_validation->set_rules('street', lang('street_menu'), 'trim|required');
+        $this->form_validation->set_rules('age', lang('year_customer_menu'), 'required');
+        $this->form_validation->set_rules('reg_date','reg_date','required');
+        $this->form_validation->set_rules('empl_id', lang('employee_menu'), 'required');
+        $this->form_validation->set_message('required', lang('ui_field_required'));
+        $this->form_validation->set_message('tz_phone', lang('ui_phone_invalid'));
+        $this->form_validation->set_error_delimiters('<li>','</li>');
+        if ($this->form_validation->run()) {
         $data = $this->input->post();
         $f_name = $data['f_name'];
         $m_name = $data['m_name'];
         $l_name = $data['l_name'];
-        $comp_id = $data['comp_id'];
+        $comp_id = (int) $this->session->userdata('comp_id'); // never the posted one
         $blanch_id = $data['blanch_id'];
+        if (!$this->db->where(array('blanch_id' => (int) $blanch_id, 'comp_id' => $comp_id))->count_all_results('tbl_blanch')) {
+            $this->session->set_flashdata('error', lang('ui_no_access'));
+            return redirect('admin/customer');
+        }
         $gender = $data['gender'];
         $district = $data['district'];
         $region_id = $data['region_id'];
@@ -1131,11 +1306,7 @@ $sqldata="UPDATE `tbl_ac_company` SET `comp_balance`= '$total_remain' WHERE  `tr
         $empl_id = $data['empl_id'];
         $phone = $data['phone_no'];
         $date_reg = $data['reg_date'];
-
-        // Convert phone number: If it starts with '0', replace '0' with '255'
-        if (substr($phone, 0, 1) === '0') {
-            $phone = '255' . substr($phone, 1);
-        }
+        $phone = tz_phone_normalize($phone); // stored as 255XXXXXXXXX
 
         $this->load->model('queries');
         $check = $this->queries->check_name($f_name, $m_name, $l_name,);
@@ -1161,10 +1332,12 @@ $sqldata="UPDATE `tbl_ac_company` SET `comp_balance`= '$total_remain' WHERE  `tr
             } else {
                 $this->session->set_flashdata('error', 'Failed to create customer');
             }
+            if ($customer_id > 0) { admin_remember_new_customer($customer_id); }
             return redirect('admin/customer_details/' . $customer_id);
         }
     }
-    $this->customer_details();
+    // Validation failed: show the form again with all errors and the typed values.
+        return $this->customer();
 }
 
 
@@ -1664,6 +1837,32 @@ $this->load->view('admin/search_customer',['customer'=>$customer,'sponser'=>$spo
             // print_r($data);
             //  echo "</pre>";
             //   exit();
+
+           // Report every missing / invalid field at once.
+           $labels = array(
+             'sp_name' => lang('first_name_menu'), 'sp_mname' => lang('midle_name_menu'),
+             'sp_lname' => lang('last_name_menu'), 'sp_phone_no' => lang('phone_number_menu'),
+             'sp_relation' => lang('relationship'),
+           );
+           $errors = array();
+           foreach ($labels as $field => $label) {
+             $data[$field] = trim((string) $data[$field]);
+             if ($data[$field] === '') {
+               $errors[] = str_replace('{field}', $label, lang('ui_field_required'));
+             }
+           }
+           if ($data['sp_phone_no'] !== '') {
+             $phone = tz_phone_normalize($data['sp_phone_no']);
+             if ($phone === FALSE) {
+               $errors[] = lang('ui_phone_invalid');
+             } else {
+               $data['sp_phone_no'] = $phone; // stored as 255XXXXXXXXX
+             }
+           }
+           if ($errors) {
+             $this->session->set_flashdata('error', '<strong>' . html_escape(lang('ui_form_errors_title')) . '</strong><ul style="margin:6px 0 0 18px;padding:0;"><li>' . implode('</li><li>', array_map('html_escape', $errors)) . '</li></ul>');
+             return redirect("admin/edit_viewSponser/".$customer_id);
+           }
 
            $this->load->model('queries'); 
            $data = $this->queries->insert_sponser_info($data);
@@ -7613,6 +7812,50 @@ return true;
 		return redirect('admin/penart_setting');
 	}
 
+	// Customers who were due to pay yesterday and did not (or paid short).
+	public function missed_yesterday(){
+		if (!$this->session->userdata('comp_id')) {
+			return redirect('welcome/admin_login');
+		}
+		$this->load->model('queries');
+		$comp_id = $this->session->userdata('comp_id');
+		$customers = $this->queries->get_missed_yesterday($comp_id);
+		$this->load->view('admin/missed_yesterday', ['customers' => $customers]);
+	}
+
+	// Customers who have paid more than their loan calendar requires so far.
+	public function customers_with_balance(){
+		if (!$this->session->userdata('comp_id')) {
+			return redirect('welcome/admin_login');
+		}
+		$this->load->model('queries');
+		$comp_id = $this->session->userdata('comp_id');
+		$customers = $this->queries->get_customers_paid_ahead($comp_id);
+		$this->load->view('admin/customers_with_balance', ['customers' => $customers, 'blanch' => $this->queries->get_blanch($comp_id)]);
+	}
+
+	// Customers who finished a loan in the last 14 days and have not borrowed again.
+	public function finished_not_borrowed(){
+		if (!$this->session->userdata('comp_id')) {
+			return redirect('welcome/admin_login');
+		}
+		$this->load->model('queries');
+		$comp_id = $this->session->userdata('comp_id');
+		$customers = $this->queries->get_finished_not_reborrowed($comp_id, 14);
+		$this->load->view('admin/finished_not_borrowed', ['customers' => $customers, 'blanch' => $this->queries->get_blanch($comp_id)]);
+	}
+
+	// Customers whose loan final end date is within the next 7 days.
+	public function upcoming_deadlines(){
+		if (!$this->session->userdata('comp_id')) {
+			return redirect('welcome/admin_login');
+		}
+		$this->load->model('queries');
+		$comp_id = $this->session->userdata('comp_id');
+		$deadlines = $this->queries->get_upcoming_loan_deadlines($comp_id, 7);
+		$this->load->view('admin/upcoming_deadlines', ['deadlines' => $deadlines, 'blanch' => $this->queries->get_blanch($comp_id)]);
+	}
+
 	public function today_recevable_loan(){
 		$this->load->model('queries');
 		$comp_id = $this->session->userdata('comp_id');
@@ -7626,6 +7869,42 @@ return true;
 		  //           exit();
 		$this->load->view('admin/today_recevable',['today_recevable'=>$today_recevable,'rejesho'=>$rejesho,'employee'=>$employee,'blanch'=>$blanch]);
 	}
+
+// PDF of the list reports. GET blanch_id (optional), date=Y-m-d (income only).
+public function report_pdf($report = ''){
+  $this->require_admin_user();
+  $this->load->helper('report');
+  $comp_id = (int) $this->session->userdata('comp_id');
+  $blanch_id = (int) $this->input->get('blanch_id');
+  if ($blanch_id && !$this->db->where(array('blanch_id' => $blanch_id, 'comp_id' => $comp_id))->count_all_results('tbl_blanch')) { show_404(); }
+  $blanch_id = $blanch_id ?: null;
+  switch ($report) {
+    case 'upcoming_deadlines':    list($pdf, $file) = report_upcoming_deadlines_pdf($comp_id, $blanch_id); break;
+    case 'finished_not_borrowed': list($pdf, $file) = report_finished_not_borrowed_pdf($comp_id, $blanch_id); break;
+    case 'customers_with_balance':list($pdf, $file) = report_customers_with_balance_pdf($comp_id, $blanch_id); break;
+    case 'branch_transactions':
+    case 'income':
+      $date = (string) $this->input->get('date');
+      $d = DateTime::createFromFormat('Y-m-d', $date);
+      if (!$d || $d->format('Y-m-d') !== $date) { $date = date('Y-m-d'); }
+      if ($report === 'branch_transactions') { list($pdf, $file) = report_branch_transactions_pdf($comp_id, $date); break; }
+      list($pdf, $file) = report_income_pdf($comp_id, $date, $blanch_id);
+      break;
+    default: show_404();
+  }
+  report_pdf_send($pdf, $file);
+}
+
+// PDF of today's receivable (due today, not paid yet). GET blanch_id (optional).
+public function today_receivable_pdf(){
+  $this->require_admin_user();
+  $this->load->helper('report');
+  $comp_id = (int) $this->session->userdata('comp_id');
+  $blanch_id = (int) $this->input->get('blanch_id');
+  if ($blanch_id && !$this->db->where(array('blanch_id' => $blanch_id, 'comp_id' => $comp_id))->count_all_results('tbl_blanch')) { show_404(); }
+  list($pdf, $file) = report_today_receivable_pdf($comp_id, $blanch_id ?: null);
+  report_pdf_send($pdf, $file);
+}
 
   public function branch_receivable()
 {
@@ -7788,7 +8067,19 @@ public function print_blanchwisereceivable()
    public function privillage($empl_id){
 		$this->load->model('queries');
 		$position = $this->queries->get_position();
-		$emply = $this->queries->view_employee($empl_id);
+		$emply = $this->queries->view_employee((int) $empl_id);
+		if (!$emply || (int) $emply->comp_id !== (int) $this->session->userdata('comp_id')) { show_404(); }
+		if (admin_access_position($emply->position_id)) {
+			// Admin / zone manager: system access per action.
+			return $this->load->view('admin/admin_access', array(
+				'emply' => $emply,
+				'values' => $this->admin_access_values($emply),
+				'keys' => admin_perm_keys_for($emply->position_id),
+				'is_zone' => zone_is_manager_position($emply->position_id),
+				'is_officer' => (string) $emply->position_id !== '22' && !zone_is_manager_position($emply->position_id),
+				'zone_list' => zone_branches($emply->empl_id, $emply->comp_id),
+			));
+		}
 		$my_priv = $this->queries->get_myprivillage($empl_id);
         $employee_privillage = $this->queries->get_empl_privillage($empl_id);
         $admin_privillage = $this->queries->get_employee_admin_privillage($empl_id);
@@ -7796,6 +8087,58 @@ public function print_blanchwisereceivable()
 		  // print_r($my_priv);
 		  //   exit();
 		$this->load->view('admin/privillage',['position'=>$position,'emply'=>$emply,'my_priv'=>$my_priv,'employee_privillage'=>$employee_privillage,'admin_privillage'=>$admin_privillage]);
+	}
+
+	/** Actions an admin employee has now (all of them while not limited). */
+	private function admin_access_values($emply) {
+		$values = array();
+		$keys = admin_perm_keys_for($emply->position_id);
+		if (empty($emply->access_limited)) {
+			// Officer not moved to System Access yet: start from their old privileges.
+			if ((string) $emply->position_id !== '22' && !zone_is_manager_position($emply->position_id)) {
+				return array_intersect_key(admin_officer_old_perms($emply->empl_id), $keys);
+			}
+			foreach ($keys as $k => $l) { $values[$k] = admin_perm_key_actions($k); }
+			return $values;
+		}
+		foreach ($this->db->where('empl_id', (int) $emply->empl_id)->get('tbl_admin_privillage')->result() as $r) {
+			if (!isset($keys[$r->privillage])) { continue; }
+			$prev = isset($values[$r->privillage]) ? $values[$r->privillage] : array();
+			$values[$r->privillage] = array_values(array_unique(array_merge($prev, admin_parse_level(isset($r->level) ? $r->level : 'full', $r->privillage))));
+		}
+		return $values;
+	}
+
+	/**
+	 * Saves the system access of an admin employee (perms[key][] = action).
+	 * A limited admin only changes the actions they have themselves; the
+	 * others the employee has stay as they are. Nobody edits their own access.
+	 */
+	public function save_admin_privillage($empl_id){
+		if ($this->input->method() !== 'post') { show_404(); }
+		$comp_id = (int) $this->session->userdata('comp_id');
+		$emply = $this->db->where(array('empl_id' => (int) $empl_id, 'comp_id' => $comp_id))->get('tbl_employee')->row();
+		if (!$emply || !admin_access_position($emply->position_id)) { show_404(); }
+		$back = 'admin/privillage/' . (int) $emply->empl_id;
+		if ((int) $emply->empl_id === (int) $this->session->userdata('empl_id') && admin_session_perms() !== null) {
+			$this->session->set_flashdata('error', lang('ui_perm_err_self'));
+			return redirect($back);
+		}
+		$current = $this->admin_access_values($emply);
+		$given = admin_grantable_levels((array) $this->input->post('perms'));
+		$final = array();
+		foreach (admin_perm_keys_for($emply->position_id) as $k => $l) {
+			$keep = array_diff(isset($current[$k]) ? $current[$k] : array(), admin_actions($k)); // not mine to change
+			$list = array_values(array_intersect(admin_perm_key_actions($k), array_merge($keep, isset($given[$k]) ? $given[$k] : array())));
+			if ($list) { $final[$k] = $list; }
+		}
+		if (!$final) {
+			$this->session->set_flashdata('error', lang('ui_perm_err_none'));
+			return redirect($back);
+		}
+		admin_save_perms($emply->empl_id, $comp_id, $final);
+		$this->session->set_flashdata('massage', lang('ui_perm_saved'));
+		return redirect($back);
 	}
 
 	public function create_Employee_privillage($empl_id){
@@ -7837,20 +8180,27 @@ public function careate_employee_privillage($priv,$empl_id,$comp_id){
 }
 
 
-public function careate_amin_privillage($priv,$empl_id,$comp_id){
+// Adds one admin permission to an admin employee of this company (old privilege page).
+public function careate_amin_privillage($priv,$empl_id,$comp_id = null){
+ $comp_id = (int) $this->session->userdata('comp_id');
+ $empl_id = (int) $empl_id;
+ if (!isset(admin_perm_keys()[$priv])) { show_404(); }
+ if (!$this->db->where(array('empl_id' => $empl_id, 'comp_id' => $comp_id))->count_all_results('tbl_employee')) { show_404(); }
+ $grant = admin_actions($priv);
+ if (!$grant || ($empl_id === (int) $this->session->userdata('empl_id') && admin_session_perms() !== null)) {
+   $this->session->set_flashdata('error', lang('ui_no_access'));
+   return redirect('admin/privillage/'.$empl_id);
+ }
  $this->load->model('queries');
- $admin_priv = $this->queries->check_admin_privillage($priv,$empl_id,$comp_id);
-
-   if ($admin_priv == TRUE) {
+ if ($this->queries->check_admin_privillage($priv,$empl_id,$comp_id) == TRUE) {
    $this->session->set_flashdata("error",'Privillage Added Please Select Another');
    return redirect('admin/privillage/'.$empl_id);
-   }else{
-  // print_r($admin_priv);
-  //     exit();
- $this->db->query("INSERT INTO   tbl_admin_privillage (`privillage`,`empl_id`,`comp_id`) VALUES ('$priv', '$empl_id','$comp_id')"); 
+ }
+ // Gives the actions the granter has on it (all of them for the company account).
+ $this->db->insert('tbl_admin_privillage', array('privillage' => $priv, 'empl_id' => $empl_id, 'comp_id' => $comp_id, 'level' => implode(',', $grant)));
+ $this->db->where('empl_id', $empl_id)->update('tbl_employee', array('access_limited' => 1));
  $this->session->set_flashdata("massage",'Successfully');
  return redirect('admin/privillage/'.$empl_id);
- }
 }
 
 
@@ -7869,10 +8219,21 @@ public function careate_amin_privillage($priv,$empl_id,$comp_id){
  public function remove_admin_privillage($id){
     $this->load->model('queries');
     $privillage = $this->queries->get_admin_priv($id);
+    if (!$privillage || (int) $privillage->comp_id !== (int) $this->session->userdata('comp_id')) { show_404(); }
+    // Only someone with every action of the permission may take it away.
+    if (array_diff(admin_parse_level($privillage->level ?? 'full', $privillage->privillage), admin_actions($privillage->privillage))) {
+      $this->session->set_flashdata('error', lang('ui_no_access'));
+      return redirect('admin/privillage/'.$privillage->empl_id);
+    }
     $empl_id = $privillage->empl_id;
+    if ((int) $empl_id === (int) $this->session->userdata('empl_id') && admin_session_perms() !== null) {
+      $this->session->set_flashdata('error', lang('ui_no_access'));
+      return redirect('admin/privillage/'.$empl_id);
+    }
       // print_r($privillage);
       //       exit();
     if($this->queries->delete_admin_privillage($id));
+    $this->db->where('empl_id', (int) $empl_id)->update('tbl_employee', array('access_limited' => 1));
     $this->session->set_flashdata("massage",'Privillage Removed Successfully');
     return redirect('admin/privillage/'.$empl_id);
 }
@@ -10014,7 +10375,21 @@ public function teller_transaction(){
   // echo "<pre>";
   //  print_r($cash_account);
   //           exit();
-  $this->load->view('admin/teller_oficer',['empl_oficer'=>$empl_oficer,'total_deposit'=>$total_deposit,'total_withdrawal'=>$total_withdrawal,'cash_account'=>$cash_account]);
+  $this->load->view('admin/teller_oficer',['empl_oficer'=>$empl_oficer,'total_deposit'=>$total_deposit,'total_withdrawal'=>$total_withdrawal,'cash_account'=>$cash_account,'blanch'=>$this->queries->get_blanch($comp_id)]);
+}
+
+// PDF of the staff transactions report. GET date=Y-m-d (default today), blanch_id (optional).
+public function teller_transaction_pdf(){
+  $this->require_admin_user();
+  $this->load->helper('report');
+  $comp_id = (int) $this->session->userdata('comp_id');
+  $date = (string) $this->input->get('date');
+  $d = DateTime::createFromFormat('Y-m-d', $date);
+  if (!$d || $d->format('Y-m-d') !== $date) { $date = date('Y-m-d'); }
+  $blanch_id = (int) $this->input->get('blanch_id');
+  if ($blanch_id && !$this->db->where(array('blanch_id' => $blanch_id, 'comp_id' => $comp_id))->count_all_results('tbl_blanch')) { show_404(); }
+  list($pdf, $file) = report_teller_transactions_pdf($comp_id, $date, $blanch_id ?: null);
+  report_pdf_send($pdf, $file);
 }
 
 
@@ -10554,44 +10929,472 @@ public function send_staff_sms($empl_id,$comp_id,$loan_status){
 // }
 
 
-public function sendsms($phone,$massage){
-	//public function sendsms(){f
-	//$phone = '255628323760';
-	//$massage = 'mapenzi yanauwa';
-	$api_key = 'Su33xZCzIDPALbL4';                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               
-	//$api_key = 'qFzd89PXu1e/DuwbwxOE5uUBn6';
-	//$curl = curl_init();
-  $url = "https://sms-api.kadolab.com/api/send-sms";
-  $token = "10|U9Ezfo9IcXqzS77yftLLqKLJ518mOBjMdglthocJ7d72b305";
-
-  $ch = curl_init($url);
-  curl_setopt($ch, CURLOPT_POST, true);
-  curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-  curl_setopt($ch, CURLOPT_HTTPHEADER, [
-    'Authorization: Bearer '. $token,
-    'Content-Type: application/json',
-  ]);
-  curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode([
-    "phoneNumbers" => ["+$phone"],
-    "message" => $massage
-  ]));
-
-$server_output = curl_exec($ch);
-curl_close ($ch);
-
-//print_r($server_output);
+// Sends an SMS with the token saved on Company Settings (see helpers/sms_helper.php).
+private function sendsms($phone,$massage,$comp_id = null){
+  $this->load->helper('sms');
+  return sms_send($phone, $massage, $comp_id ?: $this->session->userdata('comp_id'));
 }
 
 
 
 	  	//session destroy
+	// Simamia Taarifa. Recipients (a phone number or a WhatsApp group) and the
+	// notifications each gets (tbl_notify_sub): instant events (loan
+	// application, penalty paid...) and daily PDF reports sent on WhatsApp at a
+	// set time by the cron (controllers/Notify_cron.php). See helpers/notify_helper.php.
+	public function notifications(){
+		$this->require_admin_user();
+		$this->load->model('queries'); // the admin nav uses it
+		$this->load->helper('notify');
+		$comp_id = (int) $this->session->userdata('comp_id');
+		$recipients = $this->db->where('comp_id', $comp_id)->order_by('name')->get('tbl_notify_recipient')->result();
+		$subs = $this->db->table_exists('tbl_notify_sub')
+			? $this->db->where('comp_id', $comp_id)->order_by('send_time IS NULL', '', false)->order_by('send_time')->order_by('sub_id')->get('tbl_notify_sub')->result()
+			: array();
+		$last = array();
+		if ($subs && $this->db->field_exists('sub_id', 'tbl_notify_log')) {
+			foreach ($this->db->query("SELECT l.sub_id, l.status, l.detail, l.created_at FROM tbl_notify_log l
+				JOIN (SELECT sub_id, MAX(log_id) AS m FROM tbl_notify_log WHERE comp_id = ? AND sub_id IS NOT NULL GROUP BY sub_id) x ON x.m = l.log_id", array($comp_id))->result() as $l) {
+				$last[$l->sub_id] = $l;
+			}
+		}
+		$this->load->view('admin/notifications', array(
+			'recipients' => $recipients,
+			'subs' => $subs,
+			'last' => $last,
+			'branches' => $this->db->order_by('blanch_name')->get_where('tbl_blanch', array('comp_id' => $comp_id))->result(),
+			'positions' => $this->db->order_by('position')->get('tbl_position')->result(),
+			'events' => notify_events(),
+			'reports' => notify_reports(),
+			'wa_ready' => (string) $this->config->item('gowa_password') !== '' && $this->db->field_exists('wa_device_id', 'tbl_company')
+				&& trim((string) @$this->db->select('wa_device_id')->get_where('tbl_company', array('comp_id' => $comp_id))->row()->wa_device_id) !== '',
+			'old' => (array) $this->session->flashdata('nt_old'),
+			'errors' => (array) $this->session->flashdata('nt_errors'),
+			'sold' => (array) $this->session->flashdata('ns_old'),
+			'serrors' => (array) $this->session->flashdata('ns_errors'),
+		));
+	}
+
+	// AJAX: WhatsApp groups of the company's number (for "Group la WhatsApp").
+	public function notification_groups(){
+		$this->require_admin_user();
+		$this->load->helper('whatsapp');
+		$res = wa_groups((int) $this->session->userdata('comp_id'));
+		$this->output->set_content_type('application/json')->set_output(json_encode($res));
+	}
+
+	// Branch ids posted as "all_branches" or blanch_ids[]; NULL = all. FALSE = invalid.
+	private function notify_posted_branches($comp_id, $prefix = ''){
+		if ($this->input->post($prefix . 'all_branches')) { return null; }
+		$ids = array_values(array_unique(array_filter(array_map('intval', (array) $this->input->post($prefix . 'blanch_ids')))));
+		if (!$ids || $this->db->where_in('blanch_id', $ids)->where('comp_id', $comp_id)->count_all_results('tbl_blanch') !== count($ids)) { return false; }
+		sort($ids);
+		return $ids;
+	}
+
+	// Add (nr_id empty) or update a recipient. POST.
+	public function notification_save(){
+		$this->require_admin_user();
+		$this->load->helper(array('notify', 'phone'));
+		if ($this->input->method() !== 'post') { return redirect('admin/notifications'); }
+		$comp_id = (int) $this->session->userdata('comp_id');
+		$id = (int) $this->input->post('nr_id');
+		$row = $id ? $this->db->get_where('tbl_notify_recipient', array('nr_id' => $id, 'comp_id' => $comp_id))->row() : null;
+		if ($id && !$row) { show_404(); }
+
+		$kind = $this->input->post('kind') === 'group' ? 'group' : 'phone';
+		$name = trim((string) $this->input->post('name'));
+		$phone_raw = trim((string) $this->input->post('phone'));
+		$wa_group = trim((string) $this->input->post('wa_group'));
+		$position_id = (int) $this->input->post('position_id');
+		$channel = (string) $this->input->post('channel');
+		$channels = array('sms' => array('sms'), 'whatsapp' => array('whatsapp'), 'both' => array('sms', 'whatsapp'));
+		$branches = $this->notify_posted_branches($comp_id);
+		$errors = array();
+		$phone = null;
+		if ($kind === 'group') {
+			$channel = 'whatsapp';
+			if (!preg_match('/^[0-9-]{5,60}@g\.us$/', $wa_group)) { $errors['wa_group'] = lang('ui_nt_err_group'); }
+			if ($name === '') { $name = $wa_group; }
+		} else {
+			if ($name === '') { $errors['name'] = lang('ui_nt_err_name'); }
+			$phone = tz_phone_normalize($phone_raw);
+			if (!$phone) { $errors['phone'] = lang('ui_phone_invalid'); }
+			if (!$position_id || !$this->db->where('position_id', $position_id)->count_all_results('tbl_position')) { $errors['position_id'] = lang('ui_nt_err_position'); }
+			if (!isset($channels[$channel])) { $errors['channel'] = lang('ui_nt_err_channels'); }
+		}
+		if ($branches === false) { $errors['blanch_ids'] = lang('ui_nt_err_branch_pick'); }
+		if (!$errors) {
+			$dupe = $this->db->where('comp_id', $comp_id);
+			if ($kind === 'group') { $dupe->where('wa_group', $wa_group); } else { $dupe->where('phone', $phone)->where('kind', 'phone'); }
+			if ($id) { $dupe->where('nr_id !=', $id); }
+			if ($dupe->count_all_results('tbl_notify_recipient')) { $errors[$kind === 'group' ? 'wa_group' : 'phone'] = lang('ui_nt_err_dupe'); }
+		}
+		if ($errors) {
+			$this->session->set_flashdata('nt_errors', $errors);
+			$this->session->set_flashdata('nt_old', array('nr_id' => $id, 'kind' => $kind, 'name' => $name, 'phone' => $phone_raw, 'wa_group' => $wa_group,
+				'position_id' => $position_id, 'channel' => $channel, 'all_branches' => $branches === null, 'blanch_ids' => $branches ?: array()));
+			return redirect('admin/notifications#recipient');
+		}
+		$data = array(
+			'kind' => $kind,
+			'name' => mb_substr($name, 0, 100),
+			'phone' => $kind === 'group' ? '' : $phone,
+			'wa_group' => $kind === 'group' ? $wa_group : null,
+			'position_id' => $kind === 'group' ? null : $position_id,
+			'channels' => implode(',', $channels[$channel]),
+			'blanch_ids' => $branches ? implode(',', $branches) : null,
+			'blanch_id' => ($branches && count($branches) === 1) ? $branches[0] : null,
+		);
+		if ($row) {
+			$this->db->where('nr_id', $row->nr_id)->update('tbl_notify_recipient', $data);
+		} else {
+			$data['comp_id'] = $comp_id;
+			$data['active'] = 1;
+			$data['events'] = '';
+			$this->db->insert('tbl_notify_recipient', $data);
+		}
+		$this->session->set_flashdata('massage', lang('ui_nt_saved'));
+		return redirect('admin/notifications#recipients');
+	}
+
+	// Recipient: pause/resume, delete (with its notifications), or test message. POST.
+	public function notification_action($nr_id){
+		$this->require_admin_user();
+		if ($this->input->method() !== 'post') { return redirect('admin/notifications'); }
+		$comp_id = (int) $this->session->userdata('comp_id');
+		$row = $this->db->get_where('tbl_notify_recipient', array('nr_id' => (int) $nr_id, 'comp_id' => $comp_id))->row();
+		if (!$row) { show_404(); }
+		switch ($this->input->post('do')) {
+			case 'toggle':
+				$this->db->where('nr_id', $row->nr_id)->update('tbl_notify_recipient', array('active' => $row->active ? 0 : 1));
+				$this->session->set_flashdata('massage', lang($row->active ? 'ui_nt_paused' : 'ui_nt_resumed'));
+				break;
+			case 'delete':
+				$this->db->where('nr_id', $row->nr_id)->delete('tbl_notify_sub');
+				$this->db->where('nr_id', $row->nr_id)->delete('tbl_notify_recipient');
+				$this->session->set_flashdata('massage', lang('ui_nt_deleted'));
+				break;
+			case 'test':           // all of the recipient's channels
+			case 'test_sms':       // one channel only, even if not ticked yet
+			case 'test_whatsapp':
+				$this->load->helper('notify');
+				$to = clone $row;
+				if ($this->input->post('do') !== 'test' && $row->kind !== 'group') { $to->channels = substr($this->input->post('do'), 5); }
+				$res = notify_deliver($to, sprintf(lang('ui_nt_test_sms'), $this->session->userdata('comp_name') ?: 'Loan-Pocket'), $comp_id);
+				$names = notify_channels();
+				$good = array(); $bad = array();
+				foreach ($res as $ch => $ok) { if ($ok) { $good[] = $names[$ch]; } else { $bad[] = $names[$ch]; } }
+				if ($good) { $this->session->set_flashdata('massage', lang('ui_nt_test_sent') . ' (' . implode(', ', $good) . ')'); }
+				if ($bad) { $this->session->set_flashdata('error', lang('ui_nt_test_failed') . ' (' . implode(', ', $bad) . ')'); }
+				break;
+		}
+		return redirect('admin/notifications#recipients');
+	}
+
+	// Give a recipient one or more notifications (events and/or reports). POST.
+	// sub_id set = editing that row (its type may be replaced by the ticked ones).
+	public function notification_sub_save(){
+		$this->require_admin_user();
+		$this->load->helper('notify');
+		if ($this->input->method() !== 'post') { return redirect('admin/notifications'); }
+		$comp_id = (int) $this->session->userdata('comp_id');
+		$sub_id = (int) $this->input->post('sub_id');
+		$sub = $sub_id ? $this->db->get_where('tbl_notify_sub', array('sub_id' => $sub_id, 'comp_id' => $comp_id))->row() : null;
+		if ($sub_id && !$sub) { show_404(); }
+		$nr_id = (int) $this->input->post('nr_id');
+		$r = $nr_id ? $this->db->get_where('tbl_notify_recipient', array('nr_id' => $nr_id, 'comp_id' => $comp_id))->row() : null;
+		$events = notify_events();
+		$reports = notify_reports();
+		$types = array_values(array_intersect((array) $this->input->post('types'), array_merge(array_keys($events), array_keys($reports))));
+		$has_report = (bool) array_intersect($types, array_keys($reports));
+		$time = (string) $this->input->post('send_time');
+		$branches = $this->notify_posted_branches($comp_id, 's_');
+		$errors = array();
+		if (!$r) { $errors['nr_id'] = lang('ui_ns_err_recipient'); }
+		if (!$types) { $errors['types'] = lang('ui_ns_err_types'); }
+		if ($has_report && !preg_match('/^([01][0-9]|2[0-3]):[0-5][0-9]$/', $time)) { $errors['send_time'] = lang('ui_ns_err_time'); }
+		if ($branches === false) { $errors['s_blanch_ids'] = lang('ui_nt_err_branch_pick'); }
+		if ($r && $branches !== false) {
+			// The scope must stay inside the branches the recipient follows.
+			$allowed = notify_recipient_branches($r);
+			if ($allowed && ($branches === null || array_diff($branches, $allowed))) { $errors['s_blanch_ids'] = lang('ui_ns_err_scope'); }
+		}
+		if ($r && $has_report && !in_array('whatsapp', notify_recipient_channels($r), true)) { $errors['types'] = lang('ui_ns_err_no_wa'); }
+		if ($errors) {
+			$this->session->set_flashdata('ns_errors', $errors);
+			$this->session->set_flashdata('ns_old', array('sub_id' => $sub_id, 'nr_id' => $nr_id, 'types' => $types, 'send_time' => $time,
+				'all_branches' => $branches === null, 'blanch_ids' => $branches ?: array()));
+			return redirect('admin/notifications#subscribe');
+		}
+		if ($sub && !in_array($sub->type, $types, true)) {
+			$this->db->where('sub_id', $sub->sub_id)->delete('tbl_notify_sub');
+		}
+		foreach ($types as $type) {
+			$data = array('blanch_ids' => $branches ? implode(',', $branches) : null,
+				'send_time' => isset($reports[$type]) ? $time . ':00' : null, 'active' => 1);
+			$existing = $this->db->get_where('tbl_notify_sub', array('nr_id' => $r->nr_id, 'type' => $type))->row();
+			if ($existing) {
+				// A new time today must not be skipped because the old one already ran.
+				if ($existing->send_time !== $data['send_time']) { $data['last_sent_on'] = null; }
+				$this->db->where('sub_id', $existing->sub_id)->update('tbl_notify_sub', $data);
+			} else {
+				$this->db->insert('tbl_notify_sub', $data + array('comp_id' => $comp_id, 'nr_id' => $r->nr_id, 'type' => $type));
+			}
+		}
+		$this->session->set_flashdata('massage', lang('ui_ns_saved'));
+		return redirect('admin/notifications#subs');
+	}
+
+	// One notification row: pause/resume, delete, or send the report now. POST.
+	public function notification_sub_action($sub_id){
+		$this->require_admin_user();
+		if ($this->input->method() !== 'post') { return redirect('admin/notifications'); }
+		$comp_id = (int) $this->session->userdata('comp_id');
+		$sub = $this->db->get_where('tbl_notify_sub', array('sub_id' => (int) $sub_id, 'comp_id' => $comp_id))->row();
+		if (!$sub) { show_404(); }
+		switch ($this->input->post('do')) {
+			case 'toggle':
+				$this->db->where('sub_id', $sub->sub_id)->update('tbl_notify_sub', array('active' => $sub->active ? 0 : 1));
+				$this->session->set_flashdata('massage', lang($sub->active ? 'ui_nt_paused' : 'ui_nt_resumed'));
+				break;
+			case 'delete':
+				$this->db->where('sub_id', $sub->sub_id)->delete('tbl_notify_sub');
+				$this->session->set_flashdata('massage', lang('ui_nt_deleted'));
+				break;
+			case 'send_now':
+				$this->load->helper('notify');
+				$full = $this->db->select('s.*, r.kind, r.phone, r.wa_group, r.channels, r.name')->from('tbl_notify_sub s')
+					->join('tbl_notify_recipient r', 'r.nr_id = s.nr_id')->where('s.sub_id', $sub->sub_id)->get()->row();
+				@set_time_limit(180);
+				list($status, $detail) = notify_send_sub($full);
+				if ($status === 'sent') { $this->session->set_flashdata('massage', lang('ui_ns_sent_now')); }
+				else { $this->session->set_flashdata('error', lang('ui_ns_send_failed') . ($detail !== '' ? ' (' . html_escape($detail) . ')' : '')); }
+				break;
+		}
+		return redirect('admin/notifications#subs');
+	}
+
+	// Company profile: logo + details, all in one form. GET shows, POST saves.
+	public function company_settings(){
+		$this->require_admin_user();
+		$this->load->model('queries'); // the admin nav uses it
+		$comp_id = (int) $this->session->userdata('comp_id');
+		$company = $this->db->get_where('tbl_company', array('comp_id' => $comp_id))->row();
+		if (!$company) { show_404(); }
+
+		$errors = array();
+		$old = array();
+		if ($this->input->method() === 'post') {
+			$old = array(
+				'comp_name' => trim((string) $this->input->post('comp_name')),
+				'comp_phone' => trim((string) $this->input->post('comp_phone')),
+				'comp_email' => trim((string) $this->input->post('comp_email')),
+				'comp_number' => trim((string) $this->input->post('comp_number')),
+				'adress' => trim((string) $this->input->post('adress')),
+				'region_id' => (int) $this->input->post('region_id'),
+			);
+			if ($old['comp_name'] === '') { $errors['comp_name'] = lang('ui_cs_err_name'); }
+			if ($old['comp_phone'] === '') { $errors['comp_phone'] = lang('ui_cs_err_phone'); }
+			elseif (!preg_match('/^\+?[0-9][0-9\s-]{8,14}$/', $old['comp_phone'])) { $errors['comp_phone'] = lang('ui_cs_err_phone_bad'); }
+			// SMS token: blank keeps the saved one; "clear" removes it.
+			$sms_token = trim((string) $this->input->post('sms_token'));
+			$sms_clear = (bool) $this->input->post('sms_token_clear');
+			if ($sms_token !== '' && (strlen($sms_token) > 500 || preg_match('/\s/', $sms_token))) { $errors['sms_token'] = lang('ui_cs_err_sms_token'); }
+			// WhatsApp (gowa) device id: blank = WhatsApp off for this company.
+			$wa_device = trim((string) $this->input->post('wa_device_id'));
+			if ($wa_device !== '' && !preg_match('/^[A-Za-z0-9@._:+-]{1,120}$/', $wa_device)) { $errors['wa_device_id'] = lang('ui_cs_err_wa_device'); }
+			if ($old['comp_email'] === '') { $errors['comp_email'] = lang('ui_cs_err_email'); }
+			elseif (!filter_var($old['comp_email'], FILTER_VALIDATE_EMAIL)) { $errors['comp_email'] = lang('ui_cs_err_email_bad'); }
+
+			// Optional new logo: real image, max 10 MB.
+			$logo = null;
+			if (!empty($_FILES['comp_logo']['name'])) {
+				$f = $_FILES['comp_logo'];
+				$types = array(IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_GIF => 'gif', IMAGETYPE_WEBP => 'webp');
+				$info = $f['error'] === UPLOAD_ERR_OK ? @getimagesize($f['tmp_name']) : false;
+				if ($f['error'] !== UPLOAD_ERR_OK || $f['size'] > 10 * 1024 * 1024) {
+					$errors['comp_logo'] = lang('ui_cs_err_logo_size');
+				} elseif (!$info || !isset($types[$info[2]])) {
+					$errors['comp_logo'] = lang('ui_cs_err_logo_type');
+				} else {
+					$logo = 'logos/comp' . $comp_id . '_' . bin2hex(random_bytes(4)) . '.' . $types[$info[2]];
+				}
+			}
+
+			if (!$errors) {
+				if ($logo !== null) {
+					if (!@move_uploaded_file($_FILES['comp_logo']['tmp_name'], FCPATH . 'assets/img/' . $logo)) {
+						$errors['comp_logo'] = lang('ui_cs_err_logo_store');
+					}
+				}
+			}
+			if (!$errors) {
+				$data = $old;
+				if (!$data['region_id']) { unset($data['region_id']); }
+				if ($this->db->field_exists('sms_token', 'tbl_company')) {
+					if ($sms_token !== '') { $data['sms_token'] = $sms_token; }
+					elseif ($sms_clear) { $data['sms_token'] = null; }
+				}
+				if ($this->db->field_exists('wa_device_id', 'tbl_company')) {
+					$data['wa_device_id'] = $wa_device !== '' ? $wa_device : null;
+				}
+				if ($logo !== null) {
+					$data['comp_logo'] = $logo;
+					// Remove the previous logo if it was one of ours.
+					if ($company->comp_logo && strpos($company->comp_logo, 'logos/') === 0) {
+						@unlink(FCPATH . 'assets/img/' . $company->comp_logo);
+					}
+				}
+				$this->db->where('comp_id', $comp_id)->update('tbl_company', $data);
+				$this->session->set_userdata('comp_name', $data['comp_name']);
+				$this->session->set_flashdata('massage', lang('ui_cs_saved'));
+				return redirect('admin/company_settings');
+			}
+		}
+
+		$this->load->view('admin/company_settings', array(
+			'company' => $company,
+			'region' => $this->queries->get_region(),
+			'old' => $old,
+			'errors' => $errors,
+			'sms_supported' => $this->db->field_exists('sms_token', 'tbl_company'),
+			'wa_supported' => $this->db->field_exists('wa_device_id', 'tbl_company'),
+			'wa_configured' => (string) $this->config->item('gowa_password') !== '',
+		));
+		}
+
+	// AJAX: connection state of the company's WhatsApp device (gowa).
+	public function company_wa_status(){
+		$this->require_admin_user();
+		$this->load->helper('whatsapp');
+		$comp_id = (int) $this->session->userdata('comp_id');
+		$res = wa_device_status($comp_id);
+		$r = $res['results'];
+		// gowa answers {device_id, is_connected, is_logged_in}; older builds give {state}.
+		if (isset($r['is_logged_in'])) {
+			$connected = !empty($r['is_connected']) && !empty($r['is_logged_in']);
+			$state = $connected ? 'logged_in' : (!empty($r['is_connected']) ? 'not_logged_in' : 'disconnected');
+		} else {
+			$state = isset($r['state']) ? $r['state'] : '';
+			$connected = in_array($state, array('logged_in', 'connected'), true);
+		}
+		$info = $res['ok'] ? wa_device_info($comp_id) : array();
+		$this->output->set_content_type('application/json')->set_output(json_encode(array(
+			'ok' => $res['ok'],
+			'state' => $state,
+			'connected' => $res['ok'] && $connected,
+			'name' => isset($info['display_name']) ? $info['display_name'] : '',
+			'number' => isset($info['jid']) ? strtok($info['jid'], '@') : '',
+			'message' => $res['message'],
+		)));
+	}
+
+	// Penalty leave requests ("Ruhusa ya Faini") sent by officers.
+	public function penalty_leave(){
+		$this->require_admin_user();
+		$this->load->model('queries'); // the admin nav uses it
+		$comp_id = $this->session->userdata('comp_id');
+		$tabs = array('pending', 'approved', 'rejected', 'all');
+		$status = $this->input->get('status');
+		if (!in_array($status, $tabs, true)) { $status = 'pending'; }
+		$this->db->select("pl.*, c.f_name, c.m_name, c.l_name, c.phone_no, b.blanch_name, e.empl_name, l.loan_code, l.restration")
+			->from('tbl_penalty_leave pl')
+			->join('tbl_customer c', 'c.customer_id = pl.customer_id', 'left')
+			->join('tbl_blanch b', 'b.blanch_id = pl.blanch_id', 'left')
+			->join('tbl_employee e', 'e.empl_id = pl.empl_id', 'left')
+			->join('tbl_loans l', 'l.loan_id = pl.loan_id', 'left')
+			->where('pl.comp_id', $comp_id)
+			->order_by('pl.pl_id', 'DESC');
+		if ($status !== 'all') { $this->db->where('pl.status', $status); }
+		$rows = $this->db->limit(300)->get()->result();
+		$counts = array();
+		foreach ($this->db->select('status, COUNT(*) AS n')->where('comp_id', $comp_id)->group_by('status')->get('tbl_penalty_leave')->result() as $r) {
+			$counts[$r->status] = (int) $r->n;
+		}
+		$this->load->view('admin/penalty_leave', array('rows' => $rows, 'status' => $status, 'tabs' => $tabs, 'counts' => $counts));
+	}
+
+	// Approve / reject one pending request. POST: decision = approve|reject, note (optional).
+	public function decide_penalty_leave($pl_id){
+		$this->require_admin_user();
+		$back = 'admin/penalty_leave';
+		if ($this->input->method() !== 'post') { return redirect($back); }
+		$row = $this->db->get_where('tbl_penalty_leave', array('pl_id' => (int) $pl_id, 'comp_id' => $this->session->userdata('comp_id')))->row();
+		if (!$row) { show_404(); }
+		if ($row->status !== 'pending') {
+			$this->session->set_flashdata('error', lang('ui_pl_already_decided'));
+			return redirect($back);
+		}
+		$decision = $this->input->post('decision');
+		if (!in_array($decision, array('approve', 'reject'), true)) { return redirect($back); }
+		$note = trim((string) $this->input->post('note'));
+		$by = $this->session->userdata('empl_name') ?: $this->session->userdata('comp_name');
+		$this->db->where('pl_id', $row->pl_id)->where('status', 'pending')->update('tbl_penalty_leave', array(
+			'status' => $decision === 'approve' ? 'approved' : 'rejected',
+			'decided_by' => mb_substr((string) $by, 0, 100),
+			'decided_note' => $note !== '' ? mb_substr($note, 0, 500) : null,
+			'decided_at' => date('Y-m-d H:i:s'),
+		));
+		$this->session->set_flashdata('massage', lang($decision === 'approve' ? 'ui_pl_approved_msg' : 'ui_pl_rejected_msg'));
+		return redirect($back . '?status=pending');
+	}
+
+	// Company admin login (has a role) or a manager employee (position 22) only.
+	private function require_admin_user(){
+		$role = $this->session->userdata('role');
+		$position = (string) $this->session->userdata('position_id');
+		if (!$role && $position !== '22') { show_error(lang('ui_no_access'), 403); }
+	}
+
 	  public function __construct(){
 	   parent::__construct();
 	   $lang = ($this->session->userdata('lang')) ?
        $this->session->userdata('lang') : config_item('language');
        $this->lang->load('menu',$lang);
-	   if (!$this->session->userdata("comp_id"))
-	  return redirect("welcome/index");
+	   if (!$this->session->userdata("comp_id")) {
+	       return redirect("welcome/employee_login");
+	   }
+	   // Only admins: the company account (role) or an admin employee (position 22).
+	   // Officers share comp_id in their session, so comp_id alone is not enough.
+	   $is_admin = $this->session->userdata('role') === 'admin' || (string) $this->session->userdata('position_id') === '22';
+	   if (!$is_admin) {
+	       // Read-only dropdown lookups that officer pages load from here.
+	       $officer_ok = array('fetch_ward_data', 'fetch_data_vipimiodata', 'fetch_employee_blanch', 'fetch_account_blanch', 'fetch_blanch_account');
+	       $method = strtolower((string) $this->router->fetch_method());
+	       if ($this->session->userdata('empl_id') && in_array($method, $officer_ok, true)) {
+	           return;
+	       }
+	       if ($this->input->is_ajax_request() || $this->input->method() !== 'get') {
+	           show_error(lang('ui_no_access'), 403);
+	       }
+	       $this->session->set_flashdata('error', lang('ui_login_no_admin'));
+	       return redirect($this->session->userdata('empl_id') ? 'oficer/index' : 'welcome/employee_login');
+	   }
+	   // Admin permissions: limited admin employees only open the pages they were given.
+	   $method = $this->router->fetch_method();
+	   $perm = admin_perm_for_method($method);
+	   if (!admin_can_method($method, $this->input->method())) {
+	       $action = admin_method_action($method, $this->input->method(), $perm);
+	       $msg = admin_actions($perm)
+	           ? sprintf(lang('ui_perm_action_denied'), lang(admin_perm_actions()[$action]), lang(admin_perm_keys()[$perm]))
+	           : sprintf(lang('ui_perm_denied'), lang(admin_perm_keys()[$perm]));
+	       if ($this->input->is_ajax_request() || $this->input->method() !== 'get') {
+	           show_error($msg, 403);
+	       }
+	       $this->session->set_flashdata('error', $msg);
+	       redirect('admin/index');
+	       exit;
+	   }
+	   // Subscription: block the user when the branch (or, for admins, every branch) is unpaid.
+	   $sub = sub_session_status();
+	   if ($sub['locked']) {
+	       if ($this->input->is_ajax_request() || $this->input->method() !== 'get') {
+	           show_error(lang('ui_sub_locked_title'), 403);
+	       }
+	       redirect('subscription/locked');
+	       exit;
+	   }
 }
 
   

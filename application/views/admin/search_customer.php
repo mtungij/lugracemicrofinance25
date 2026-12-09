@@ -221,7 +221,7 @@
     </div>
     <div class="col-lg-6 col-6">
       <span>Nambari Ya simu:</span>  
-        <input type="number" class="form-control" id="sp_phone_no" placeholder="Enter Phone number" name="sp_phone_no" autocomplete="off">
+        <input <?php echo tz_phone_attrs(); ?> class="form-control" id="sp_phone_no" placeholder="<?php echo lang('ui_phone_ph'); ?>" name="sp_phone_no" autocomplete="off">
     </div>
    
      <div class="col-lg-6 col-12">

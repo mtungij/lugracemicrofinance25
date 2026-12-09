@@ -33,6 +33,7 @@
                            
                            <a href="" data-toggle="modal" data-target="#addcontact2" class="btn btn-primary"><i class="icon-calendar">Filter</i></a>
                            <a href="<?php echo base_url("admin/branch_receivable"); ?>"  class="btn btn-warning">Branchwise</a>
+                           <a href="<?php echo base_url('admin/today_receivable_pdf'); ?>" class="btn btn-danger"><i class="fa fa-file-pdf-o"></i> <?php echo lang('ui_rp_download_pdf'); ?></a>
                          </div>     
                          </div>
                           <div class="body">
