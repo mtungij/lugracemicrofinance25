@@ -46,6 +46,7 @@ if (!function_exists('admin_perm_for_method')) {
             'deduction_branch_company' => 'income', 'blanch_company_transaction' => 'income', 'sub_admin' => 'employee',
             'create_withdrow_balance' => 'teller', // paying out money to a customer (deposit/withdraw page)
             'backdated' => 'report', 'print_backdate_cash' => 'report',
+            'customer_loan_schedule_pdf' => 'loan',
         );
         if (isset($exact[$m])) { return $exact[$m]; }
         $rules = array(
@@ -347,7 +348,7 @@ if (!function_exists('oficer_perm_for_method')) {
             'remove_transaction_mistak_default', 'insert_record_trans_data', 'update_from_account', 'update_to_account');
         if (in_array($m, $teller, true)) { return 'teller'; }
         if (in_array($m, array('local_government', 'update_local_govdetails', 'create_local_govdetails', 'insert_loanfee', 'insert_loanfee_money',
-            'update_loastatus', 'update_loastatus_done', 'request_penalty_leave'), true)) { return 'loan'; }
+            'update_loastatus', 'update_loastatus_done', 'request_penalty_leave', 'loan_schedule_pdf'), true)) { return 'loan'; }
         if (in_array($m, array('insert_deduction_today_balance', 'update_deduction_today_balance', 'insert_deduction_balance'), true)) { return 'income'; }
         if (in_array($m, array('insert_count_sms', 'update_count_sms'), true)) { return 'customer'; }
         return admin_perm_for_method($m);

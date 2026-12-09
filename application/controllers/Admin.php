@@ -3624,6 +3624,43 @@ public function data_with_depost($customer_id){
     $this->customer_payment_page('admin/depost_withdrow', $customer_id);
 }
 
+// Repayment schedule of a loan (same page as the officer's). Own company only.
+public function customer_loan_schedule($loan_id){
+    $data = $this->admin_loan_schedule_data($loan_id);
+    $data['pd_ctrl'] = 'admin';
+    $this->load->view('oficer/loan_schedule', $data);
+}
+
+// Same schedule as a printable A4 PDF.
+public function customer_loan_schedule_pdf($loan_id){
+    $data = $this->admin_loan_schedule_data($loan_id); // loads the queries model
+    $this->queries->loan_schedule_pdf($data);
+}
+
+private function admin_loan_schedule_data($loan_id){
+    $this->load->model('queries');
+    $loan = $this->db->get_where('tbl_loans', array('loan_id' => (int) $loan_id, 'comp_id' => (int) $this->session->userdata('comp_id')))->row();
+    if (!$loan) { show_404(); }
+    $data = $this->queries->loan_schedule_data($loan);
+    if (!$data) {
+        $this->session->set_flashdata('error', lang('ui_sch_not_started'));
+        redirect('admin/data_with_depost/' . (int) $loan->customer_id);
+        exit;
+    }
+    return $data;
+}
+
+// Customer / guarantor PDFs uploaded from the customer payment page. POST.
+public function upload_loan_documents($customer_id){
+    $this->load->model('queries');
+    $customer = $this->db->get_where('tbl_customer', array('customer_id' => (int) $customer_id, 'comp_id' => (int) $this->session->userdata('comp_id')))->row();
+    if (!$customer || $this->input->method() !== 'post') {
+        show_404();
+    }
+    $this->queries->save_loan_documents($customer, $this->input->post('who'));
+    return redirect('admin/search_customerData?customer_id=' . (int) $customer->customer_id);
+}
+
 // Customer payment page: customer / loan / guarantor cards (same as the officer's),
 // the payment history and the deposit / withdraw forms. Own company only.
 private function customer_payment_page($view, $customer_id){

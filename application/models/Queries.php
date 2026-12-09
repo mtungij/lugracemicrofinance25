@@ -8727,4 +8727,194 @@ public function get_total_zidi_today($comp_id) {
 				: array(),
 		);
 	}
+
+	// Repayment calendar of one loan: every due date from the first repayment to the
+	// last, with what was paid that day, the balance left, penalties and a status.
+	// Due dates follow the loan cycle: daily (day = 1), weekly (7) or monthly
+	// (28-31: same day each calendar month), counted from the day the loan was taken.
+	// Null when the loan has not been given out yet.
+	public function loan_schedule_data($loan)
+	{
+		$out = $this->db->order_by('out_id', 'DESC')->get_where('tbl_outstand', array('loan_id' => $loan->loan_id))->row();
+		if (!$out || !$out->loan_stat_date || !in_array($loan->loan_status, array('withdrawal', 'out', 'done'), true)) {
+			return null;
+		}
+		$customer = $this->db->get_where('tbl_customer', array('customer_id' => $loan->customer_id))->row();
+
+		$step = max(1, (int) $loan->day);
+		$monthly = $step >= 28 && $step <= 31;
+		$cycle = $step === 1 ? 'daily' : ($step === 7 ? 'weekly' : ($monthly ? 'monthly' : 'days'));
+		$count = max(1, (int) $loan->session);
+		$total = (float) $loan->loan_int;
+		$each = (float) $loan->restration > 0 ? (float) $loan->restration : round($total / $count);
+		$start = substr($out->loan_stat_date, 0, 10);
+		$today = date('Y-m-d');
+
+		$rows = array();
+		$base = new DateTime($start);
+		for ($i = 1; $i <= $count; $i++) {
+			if ($monthly) {
+				// Same day of the month; clamp to the month's last day (31 Jan -> 28 Feb).
+				$d = new DateTime($base->format('Y-m-01'));
+				$d->modify('+' . $i . ' month');
+				$day = min((int) $base->format('j'), (int) $d->format('t'));
+				$date = $d->format('Y-m-') . str_pad($day, 2, '0', STR_PAD_LEFT);
+			} else {
+				$date = date('Y-m-d', strtotime($start . ' +' . ($i * $step) . ' days'));
+			}
+			$due = $i < $count ? $each : max(0, $total - $each * ($count - 1)); // last one evens out the total
+			$rows[$date] = array('no' => $i, 'date' => $date, 'due' => $due, 'paid' => 0.0, 'penalty' => 0.0);
+		}
+		$dates = array_keys($rows);
+		$last = $dates[count($dates) - 1];
+		// A payment counts on the first due date on/after the day it was made (late ones on the last).
+		$slot = function ($day) use ($dates, $last) {
+			foreach ($dates as $d) { if ($d >= $day) { return $d; } }
+			return $last;
+		};
+
+		$payments = $this->db->query("SELECT depost_day, SUM(depost) AS amount FROM tbl_depost WHERE loan_id = ? GROUP BY depost_day", array($loan->loan_id))->result();
+		foreach ($payments as $p) {
+			if (!$p->depost_day) { continue; }
+			$rows[$slot(substr($p->depost_day, 0, 10))]['paid'] += (float) $p->amount;
+		}
+		// Penalties are charged per day; on weekly/monthly loans they belong to the next due date.
+		$penalties = $this->db->query("SELECT LEFT(rep_date,10) AS d, SUM(penart_amount) AS amount FROM tbl_customer_report WHERE loan_id = ? AND penart_amount > 0 GROUP BY LEFT(rep_date,10)", array($loan->loan_id))->result();
+		$pen_total = 0.0;
+		foreach ($penalties as $p) {
+			$pen_total += (float) $p->amount;
+			$rows[$slot($p->d)]['penalty'] += (float) $p->amount;
+		}
+		$pen_paid = (float) $this->db->query("SELECT COALESCE(SUM(penart_paid),0) AS t FROM tbl_pay_penart WHERE loan_id = ?", array($loan->loan_id))->row()->t;
+
+		// Status: what was paid on a date covers that date's installment and any excess
+		// rolls forward to the next ones (30,000 paid on a 6,000/day loan = 5 days paid).
+		$balance = $total;
+		$paid_count = 0;
+		$carry = 0.0;
+		foreach ($rows as &$r) {
+			$balance = max(0, $balance - $r['paid']);
+			$r['balance'] = $balance;
+			$pool = $carry + $r['paid'];
+			$r['covered'] = min($r['due'], $pool);
+			$carry = $pool - $r['covered'];
+			if ($r['due'] > 0 && $r['covered'] >= $r['due']) { $r['status'] = 'paid'; $paid_count++; }
+			elseif ($r['covered'] > 0) { $r['status'] = 'partly'; }
+			elseif ($r['date'] <= $today) { $r['status'] = 'not_paid'; }
+			else { $r['status'] = 'upcoming'; }
+		}
+		unset($r);
+
+		return array(
+			'loan' => $loan,
+			'customer' => $customer,
+			'rows' => array_values($rows),
+			'start' => $start,
+			'end' => $last,
+			'step' => $step,
+			'cycle' => $cycle,
+			'count' => $count,
+			'total' => $total,
+			'paid_count' => $paid_count,
+			'pen_total' => $pen_total,
+			'pen_paid' => $pen_paid,
+		);
+	}
+
+	// Save a customer's PDF (ID letter, ID card...) under assets/upload/customer_docs/.
+	public function upload_customer_pdf($field, $customer_id)
+	{
+		$dir = 'assets/upload/customer_docs/';
+		if (!is_dir(FCPATH . $dir)) {
+			@mkdir(FCPATH . $dir, 0775, true);
+		}
+		$CI =& get_instance();
+		$CI->load->library('upload');
+		$CI->upload->initialize(array(
+			'upload_path'      => FCPATH . $dir,
+			'allowed_types'    => 'pdf',
+			'max_size'         => 5120, // KB
+			'file_name'        => $field . '_' . $customer_id . '_' . bin2hex(random_bytes(6)),
+			'file_ext_tolower' => true,
+		));
+		if (!$CI->upload->do_upload($field)) {
+			return array('ok' => false, 'error' => strip_tags($CI->upload->display_errors('', '')));
+		}
+		return array('ok' => true, 'path' => $dir . $CI->upload->data('file_name'));
+	}
+
+	// Documents uploaded from the customer payment page (officer and admin):
+	// $who = 'customer' (ID letter + ID card) or 'sponsor' (the guarantor's).
+	// Sets the flash message.
+	public function save_loan_documents($customer, $who)
+	{
+		$CI =& get_instance();
+		$who = $who === 'sponsor' ? 'sponsor' : 'customer';
+		if ($who === 'customer') {
+			$table = 'tbl_sub_customer';
+			$where = array('customer_id' => $customer->customer_id);
+			$row = $this->db->get_where($table, $where)->row();
+			$fields = array('id_letter_file' => 'ui_id_letter', 'id_card_file' => 'ui_id_card');
+			if (!$row) {
+				$this->db->insert($table, $where);
+				$row = $this->db->get_where($table, $where)->row();
+			}
+		} else {
+			$table = 'tbl_sponser';
+			$row = $this->db->order_by('sp_id', 'DESC')->get_where($table, array('customer_id' => $customer->customer_id))->row();
+			if (!$row) {
+				$CI->session->set_flashdata('error', lang('ui_sp_not_found'));
+				return;
+			}
+			$where = array('sp_id' => $row->sp_id);
+			$fields = array('sp_id_letter' => 'ui_sp_id_letter', 'sp_id_card' => 'ui_sp_id_card');
+		}
+
+		$saved = 0;
+		$errors = array();
+		foreach ($fields as $field => $label) {
+			if (empty($_FILES[$field]['name'])) {
+				continue;
+			}
+			$up = $this->upload_customer_pdf($field, ($who === 'sponsor' ? 'sp' : '') . $customer->customer_id);
+			if (!$up['ok']) {
+				$errors[] = lang($label) . ': ' . $up['error'];
+				continue;
+			}
+			$old = (string) $row->$field;
+			$this->db->where($where)->update($table, array($field => $up['path']));
+			if ($old !== '' && strpos($old, 'assets/upload/customer_docs/') === 0 && strpos($old, '..') === false) {
+				@unlink(FCPATH . $old);
+			}
+			$saved++;
+		}
+		if ($errors) {
+			$CI->session->set_flashdata('error', implode('<br>', array_map('html_escape', $errors)));
+		} elseif ($saved) {
+			$CI->session->set_flashdata('massage', lang('ui_docs_saved'));
+		} else {
+			$CI->session->set_flashdata('error', lang('ui_docs_none'));
+		}
+	}
+
+	// The repayment schedule as a printable A4 PDF (download). $data from loan_schedule_data().
+	public function loan_schedule_pdf($data)
+	{
+		$CI =& get_instance();
+		$data['company'] = $this->get_companyData($data['loan']->comp_id);
+		$data['branch'] = $this->db->get_where('tbl_blanch', array('blanch_id' => $data['loan']->blanch_id))->row();
+		$data['extra'] = $this->db->get_where('tbl_sub_customer', array('customer_id' => $data['loan']->customer_id))->row();
+		$html = $CI->load->view('oficer/loan_schedule_pdf', $data, true);
+
+		// Own font cache per OS user: mPDF writes its cache files 0600, so a cache shared
+		// between Apache (www-data) and another user (CLI, dev server) breaks the PDF.
+		$tmp = rtrim(sys_get_temp_dir(), '/') . '/mpdf-' . (function_exists('posix_geteuid') ? posix_geteuid() : 'app');
+		if (!is_dir($tmp)) { @mkdir($tmp, 0700, true); }
+		$mpdf = new \Mpdf\Mpdf(array('mode' => 'utf-8', 'format' => 'A4', 'orientation' => 'P', 'margin_top' => 12, 'margin_bottom' => 18, 'tempDir' => $tmp));
+		$mpdf->SetTitle(lang('ui_sch_report_title') . ' ' . $data['loan']->loan_code);
+		$mpdf->SetHTMLFooter('<div style="border-top:1px solid #444;text-align:right;font-size:9pt;font-weight:bold;font-style:italic;padding-top:4px">Generated By Brainsoft Technology</div>');
+		$mpdf->WriteHTML($html);
+		$file = 'ratiba_' . preg_replace('/[^A-Za-z0-9]/', '', (string) $data['loan']->loan_code) . '.pdf';
+		$mpdf->Output($file, 'D');
+	}
 }

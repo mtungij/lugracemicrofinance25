@@ -1,6 +1,13 @@
-<?php include('incs/header.php'); ?>
-<?php include('incs/nav.php'); ?>
-<?php include('incs/side.php'); ?>
+<?php
+// Shared by the officer (oficer/loan_schedule) and the admin (admin/customer_loan_schedule,
+// which passes $pd_ctrl = 'admin'): each gets its own header, menu and links.
+$pd_ctrl = (isset($pd_ctrl) && $pd_ctrl === 'admin') ? 'admin' : 'oficer';
+$sch_pdf_url = $pd_ctrl === 'admin' ? 'admin/customer_loan_schedule_pdf/' : 'oficer/loan_schedule_pdf/';
+$sch_incs = APPPATH . 'views/' . $pd_ctrl . '/incs/';
+include $sch_incs . 'header.php';
+include $sch_incs . 'nav.php';
+include $sch_incs . 'side.php';
+?>
 <?php
 $n = function ($v) { return number_format((float) $v); };
 $cycle_label = array('daily' => lang('ui_sch_daily'), 'weekly' => lang('ui_sch_weekly'), 'monthly' => lang('ui_sch_monthly'), 'days' => sprintf(lang('ui_sch_n_days'), $step));
@@ -71,9 +78,9 @@ html[data-theme="dark"] .ls-box.cyan b, html[data-theme="dark"] .ls-box.cyan sma
                     </div>
                 </div>
                 <div class="ls-actions">
-                    <a href="<?php echo base_url('oficer/data_with_depost/' . (int) $loan->customer_id); ?>" class="btn btn-outline-secondary"><?php echo lang('ui_sch_back'); ?></a>
+                    <a href="<?php echo base_url($pd_ctrl . '/data_with_depost/' . (int) $loan->customer_id); ?>" class="btn btn-outline-secondary"><?php echo lang('ui_sch_back'); ?></a>
                     <button type="button" class="btn btn-outline-primary" onclick="window.print()"><?php echo lang('ui_sch_print'); ?></button>
-                    <a href="<?php echo base_url('oficer/loan_schedule_pdf/' . (int) $loan->loan_id); ?>" class="btn btn-primary"><?php echo lang('ui_sch_download'); ?></a>
+                    <a href="<?php echo base_url($sch_pdf_url . (int) $loan->loan_id); ?>" class="btn btn-primary"><?php echo lang('ui_sch_download'); ?></a>
                 </div>
             </div>
 
@@ -128,4 +135,4 @@ html[data-theme="dark"] .ls-box.cyan b, html[data-theme="dark"] .ls-box.cyan sma
     </div>
 </div>
 
-<?php include('incs/footer.php'); ?>
+<?php include $sch_incs . 'footer.php'; ?>
