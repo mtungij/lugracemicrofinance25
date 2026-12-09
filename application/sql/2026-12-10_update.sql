@@ -124,6 +124,9 @@ ALTER TABLE tbl_sub_customer
     ADD COLUMN IF NOT EXISTS id_card_file VARCHAR(255) NULL AFTER id_letter_file;
 
 ALTER TABLE tbl_sponser
+    ADD COLUMN IF NOT EXISTS sp_passport VARCHAR(255) NULL AFTER sp_relation;
+
+ALTER TABLE tbl_sponser
     ADD COLUMN IF NOT EXISTS sp_nickname VARCHAR(150) NULL AFTER sp_lname,
     ADD COLUMN IF NOT EXISTS sp_id_letter VARCHAR(255) NULL AFTER sp_passport,
     ADD COLUMN IF NOT EXISTS sp_id_card VARCHAR(255) NULL AFTER sp_id_letter;
