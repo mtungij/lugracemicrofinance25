@@ -150,10 +150,10 @@ if (!function_exists('admin_method_action')) {
         // Pages that are only a "register new" form.
         $forms = array('customer', 'expnses_requisition_form', 'loan_applicationform');
         if (in_array($m, $forms, true)) { return 'add'; }
-        if (!admin_request_is_write($m, $http_method, $perm)) { return 'view'; }
         // Names the rules below would put under the wrong action.
-        $exact = array('create_withdrow_balance' => 'approve');
+        $exact = array('create_withdrow_balance' => 'approve', 'employee_handover' => 'delete');
         if (isset($exact[$m]) && in_array($exact[$m], admin_perm_key_actions($perm), true)) { return $exact[$m]; }
+        if (!admin_request_is_write($m, $http_method, $perm)) { return 'view'; }
         $act = 'edit';
         if (preg_match('/(^|_)(delete|remove)|_(delete|remove)$/', $m)) { $act = 'delete'; }
         elseif (preg_match('/^(create|careate|insert|add_|send_|collelateral_session)|_save$/', $m)) { $act = 'add'; }

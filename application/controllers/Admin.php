@@ -1009,11 +1009,125 @@ $sqldata="UPDATE `tbl_ac_company` SET `comp_balance`= '$total_remain' WHERE  `tr
 	}
 
 	public function delete_employee($empl_id){
-		if (!$this->db->where(array('empl_id' => (int) $empl_id, 'comp_id' => (int) $this->session->userdata('comp_id')))->count_all_results('tbl_employee')) { show_404(); }
+		$comp_id = (int) $this->session->userdata('comp_id');
+		$emp = $this->db->where(array('empl_id' => (int) $empl_id, 'comp_id' => $comp_id))->get('tbl_employee')->row();
+		if (!$emp) { show_404(); }
+		if ((int) $emp->empl_id === (int) $this->session->userdata('empl_id')) {
+			$this->session->set_flashdata('error', lang('ui_ho_err_self'));
+			return redirect('admin/all_employee');
+		}
+		// Customers or loans registered by them must go to another employee first.
+		if ($this->employee_holdings($emp)) { return redirect('admin/employee_handover/' . (int) $emp->empl_id); }
+		$this->remove_employee_rows($emp);
+		$this->session->set_flashdata('massage', sprintf(lang('ui_ho_deleted'), $emp->empl_name));
+		return redirect('admin/all_employee');
+	}
+
+	/** Tables whose rows belong to the employee who registered them (moved on hand over). */
+	private function handover_tables() {
+		return array('tbl_customer', 'tbl_loans', 'tbl_customer_archive', 'tbl_loan_archive', 'tbl_loan_withdrawn_archive');
+	}
+
+	/**
+	 * Customers and loans of an employee per branch:
+	 * blanch_id => (customers, active_customers, loans, active_loans). Empty = nothing to hand over.
+	 */
+	private function employee_holdings($emp) {
+		$out = array();
+		$add = function ($b, $k, $n) use (&$out) {
+			$b = (int) $b;
+			if (!isset($out[$b])) { $out[$b] = array('customers' => 0, 'active_customers' => 0, 'loans' => 0, 'active_loans' => 0); }
+			$out[$b][$k] += (int) $n;
+		};
+		$w = array('empl_id' => (int) $emp->empl_id, 'comp_id' => (int) $emp->comp_id);
+		foreach ($this->handover_tables() as $t) {
+			if (!$this->db->table_exists($t)) { continue; }
+			$is_loan = strpos($t, 'loan') !== false;
+			$active = $is_loan ? "loan_status IN ('open','aproved','disbarsed','withdrawal','out')" : "customer_status <> 'close'";
+			$rows = $this->db->select("blanch_id, COUNT(*) AS n, SUM($active) AS a", false)->where($w)->group_by('blanch_id')->get($t)->result();
+			foreach ($rows as $r) {
+				$add($r->blanch_id, $is_loan ? 'loans' : 'customers', $r->n);
+				if ($t === 'tbl_customer' || $t === 'tbl_loans') { $add($r->blanch_id, $is_loan ? 'active_loans' : 'active_customers', $r->a); }
+			}
+		}
+		return $out;
+	}
+
+	/** Employees of the company who may take over the customers of a branch. */
+	private function handover_candidates($comp_id, $blanch_id, $except_id) {
+		$ids = array();
+		foreach ($this->db->select('empl_id')->where(array('comp_id' => (int) $comp_id, 'blanch_id' => (int) $blanch_id, 'empl_status' => 'open'))
+			->where('position_id !=', 22)->where('empl_id !=', (int) $except_id)->get('tbl_employee')->result() as $r) { $ids[(int) $r->empl_id] = true; }
+		if (zone_ready()) { // zone managers who supervise the branch
+			foreach ($this->db->select('z.empl_id')->from('tbl_employee_zone z')->join('tbl_employee e', 'e.empl_id = z.empl_id')
+				->where(array('z.comp_id' => (int) $comp_id, 'z.blanch_id' => (int) $blanch_id, 'e.empl_status' => 'open'))
+				->where('z.empl_id !=', (int) $except_id)->get()->result() as $r) { $ids[(int) $r->empl_id] = true; }
+		}
+		if (!$ids) { return array(); }
+		return $this->db->select('e.empl_id, e.empl_name, p.position')->from('tbl_employee e')->join('tbl_position p', 'p.position_id = e.position_id', 'left')
+			->where_in('e.empl_id', array_keys($ids))->order_by('e.empl_name', 'ASC')->get()->result();
+	}
+
+	/** Deletes an employee and the rows that only describe their access. */
+	private function remove_employee_rows($emp) {
+		$id = (int) $emp->empl_id;
+		$this->db->where('empl_id', $id)->delete('tbl_admin_privillage');
+		$this->db->where('empl_id', $id)->delete('tbl_empl_priv');
+		if (zone_ready()) { $this->db->where('empl_id', $id)->delete('tbl_employee_zone'); }
+		$this->db->where(array('empl_id' => $id, 'comp_id' => (int) $emp->comp_id))->delete('tbl_employee');
+	}
+
+	/**
+	 * Delete an employee who still has customers or loans: pick, for every
+	 * branch they have customers in, an employee of that branch who takes them
+	 * over (all customers and loans, finished ones too); then the employee is deleted.
+	 */
+	public function employee_handover($empl_id){
+		$comp_id = (int) $this->session->userdata('comp_id');
+		$emp = $this->db->where(array('empl_id' => (int) $empl_id, 'comp_id' => $comp_id))->get('tbl_employee')->row();
+		if (!$emp) { show_404(); }
+		if ((int) $emp->empl_id === (int) $this->session->userdata('empl_id')) { show_404(); }
+		$holdings = $this->employee_holdings($emp);
+		$branches = array();
+		foreach ($holdings as $b => $h) {
+			$row = $this->db->select('blanch_name')->where(array('blanch_id' => $b, 'comp_id' => $comp_id))->get('tbl_blanch')->row();
+			$branches[$b] = array('name' => $row ? $row->blanch_name : '#' . $b, 'counts' => $h, 'candidates' => $this->handover_candidates($comp_id, $b, $emp->empl_id));
+		}
+
+		if ($this->input->method() === 'post' && $branches) {
+			$to = (array) $this->input->post('to');
+			$targets = array();
+			foreach ($branches as $b => $info) {
+				$pick = isset($to[$b]) ? (int) $to[$b] : 0;
+				$ok = false;
+				foreach ($info['candidates'] as $c) { if ((int) $c->empl_id === $pick) { $ok = true; } }
+				if (!$ok) {
+					$this->session->set_flashdata('error', sprintf(lang('ui_ho_err_pick'), $info['name']));
+					return redirect('admin/employee_handover/' . (int) $emp->empl_id);
+				}
+				$targets[$b] = $pick;
+			}
+			$this->db->trans_start();
+			foreach ($targets as $b => $pick) {
+				foreach ($this->handover_tables() as $t) {
+					if (!$this->db->table_exists($t)) { continue; }
+					$this->db->where(array('empl_id' => (int) $emp->empl_id, 'comp_id' => $comp_id, 'blanch_id' => $b))->update($t, array('empl_id' => $pick));
+				}
+			}
+			$left = $this->employee_holdings($emp);
+			if (!$left) { $this->remove_employee_rows($emp); }
+			$this->db->trans_complete();
+			if ($left || !$this->db->trans_status()) {
+				$this->session->set_flashdata('error', lang('ui_ho_failed'));
+				return redirect('admin/employee_handover/' . (int) $emp->empl_id);
+			}
+			$this->session->set_flashdata('massage', sprintf(lang('ui_ho_done'), $emp->empl_name));
+			return redirect('admin/all_employee');
+		}
+		if (!$branches) { return redirect('admin/all_employee'); }
+
 		$this->load->model('queries');
-		if($this->queries->remove_employee($empl_id));
-		 $this->session->set_flashdata('massage','Data Deleted successfully');
-		 return redirect('admin/all_employee');
+		$this->load->view('admin/employee_handover', array('emp' => $emp, 'branches' => $branches));
 	}
 
 
