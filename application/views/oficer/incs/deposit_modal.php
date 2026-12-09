@@ -2,6 +2,10 @@
 // "Lipisha" (repayment) modal. Needs $customer, $customer_loan, $acount and the
 // figures the payments page computes: $total_recovery, $total_deposit,
 // $total_penart, $total_deposit_penart, $end_deposit, $today_dep.
+// Optional $pd_ctrl = 'admin': posts to admin/deposit_loan, and the admin may change
+// the payment date (backdated payment); for the officer it is always today.
+$dm_ctrl = (isset($pd_ctrl) && $pd_ctrl === 'admin') ? 'admin' : 'oficer';
+$dm_date_locked = $dm_ctrl === 'oficer';
 $dm_name = trim($customer->f_name . ' ' . $customer->m_name . ' ' . $customer->l_name);
 $dm_start = @$customer_loan->loan_stat_date ? substr($customer_loan->loan_stat_date, 0, 10) : 'YY-MM-DD';
 $dm_end = @$customer_loan->loan_end_date ? substr($customer_loan->loan_end_date, 0, 10) : 'YY-MM-DD';
@@ -55,7 +59,7 @@ $dm_again = !empty($today_dep->deposit_day);
             <div class="text-center">
                 <img id="loaderIcons" style="visibility:hidden; display:none;width: 100px; height: 100px;" src="https://c.tenor.com/I6kN-6X7nhAAAAAj/loading-buffering.gif" alt="Please wait" />
             </div>
-            <?php echo form_open("oficer/deposit_loan/{$customer->customer_id}", ['id' => 'login_data']); ?>
+            <?php echo form_open("{$dm_ctrl}/deposit_loan/{$customer->customer_id}", ['id' => 'login_data']); ?>
             <div class="modal-body">
                 <div class="row">
                     <div class="col-md-6 form-group">
@@ -88,7 +92,7 @@ $dm_again = !empty($today_dep->deposit_day);
                     <?php endif; ?>
                     <div class="col-12 form-group">
                         <label><span class="req">*</span> <?php echo lang('ui_dm_date'); ?>:</label>
-                        <input type="date" class="form-control" value="<?php echo date('Y-m-d'); ?>" name="deposit_date" readonly required>
+                        <input type="date" class="form-control" value="<?php echo date('Y-m-d'); ?>" name="deposit_date"<?php echo $dm_date_locked ? ' readonly' : ' max="' . date('Y-m-d') . '"'; ?> required>
                     </div>
                 </div>
                 <input type="hidden" value="<?php echo $customer->customer_id; ?>" name="customer_id">
