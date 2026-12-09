@@ -45,6 +45,7 @@ if (!function_exists('admin_perm_for_method')) {
             'teller_oficer' => 'teller', 'create_default_loan_out' => 'teller', 'modify_cash_inhand' => 'teller',
             'deduction_branch_company' => 'income', 'blanch_company_transaction' => 'income', 'sub_admin' => 'employee',
             'create_withdrow_balance' => 'teller', // paying out money to a customer (deposit/withdraw page)
+            'backdated' => 'report', 'print_backdate_cash' => 'report',
         );
         if (isset($exact[$m])) { return $exact[$m]; }
         $rules = array(
@@ -360,5 +361,15 @@ if (!function_exists('oficer_can_method')) {
         $perm = oficer_perm_for_method($method);
         if (admin_can($perm, admin_method_action($method, $http_method, $perm))) { return true; }
         return admin_own_customer_ok($method);
+    }
+}
+
+if (!function_exists('pw_matches')) {
+    /** Password check for both stored formats: bcrypt (new) and sha1 (old accounts). */
+    function pw_matches($plain, $hash) {
+        $hash = (string) $hash;
+        if ($hash === '') { return false; }
+        if (preg_match('/^\$2y\$/', $hash)) { return password_verify((string) $plain, $hash); }
+        return hash_equals($hash, sha1((string) $plain));
     }
 }

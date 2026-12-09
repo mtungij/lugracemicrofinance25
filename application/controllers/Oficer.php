@@ -233,11 +233,11 @@ class Oficer extends CI_Controller {
                  //  echo "<br>";
                  // print_r($old);
                  //    exit();
-           if($old !== sha1($oldpass)){
+           if(!pw_matches($oldpass, $old)){
            $this->session->set_flashdata('error','Old Password not Match') ; 
              return redirect('oficer/setting');
-         }elseif($old == sha1($oldpass)){
-         $this->queries->update_password_dataEmployee($empl_id, array('password' => sha1($newpass)));
+         }elseif(pw_matches($oldpass, $old)){
+         $this->queries->update_password_dataEmployee($empl_id, array('password' => password_hash($newpass, PASSWORD_DEFAULT)));
          $this->session->set_flashdata('massage','Password changed successfully'); 
         $empl_data = $this->queries->get_employee_data($empl_id);
         $privillage = $this->queries->get_position_empl($empl_id);
@@ -265,7 +265,7 @@ class Oficer extends CI_Controller {
         $empl_data = $this->queries->get_employee_data($empl_id);
         $user = $this->queries->get_employee_data($empl_id);
           
-        if($user->password !== sha1($oldpass)) {
+        if(!pw_matches($oldpass, $user->password)) {
             $this->form_validation->set_message('error', 'Old Password not Match');
             //return false;
         }

@@ -220,6 +220,7 @@ $lang['ui_all_loans'] = 'All Loans';
 $lang['ui_amount_unpaid'] = 'Amount Unpaid';
 $lang['ui_approved_amount'] = 'Approved Loans (Amount)';
 $lang['ui_back'] = 'Back';
+$lang['ui_backdated_payments'] = 'Backdated payments';
 $lang['ui_bad_debts'] = 'bad debts';
 $lang['ui_balance'] = 'Balance';
 $lang['ui_balance_ahead'] = 'Balance (Ahead)';

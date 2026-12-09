@@ -1314,6 +1314,56 @@ public function get_guarator_data($customer_id, $comp_id) {
 		 return $blanch->row();
 	}
 
+	public function get_backdatedcash_transaction($comp_id){
+    $date = date("Y-m-d");
+
+    $data = $this->db->query("
+        SELECT 
+            pr.prev_id,
+            pr.pay_id,
+            pr.empl_id,
+            pr.customer_id,
+            pr.loan_id,
+            pr.depost,
+            pr.withdraw,
+            pr.with_trans,
+            pr.lecod_day,
+            pr.day_id,
+            e.empl_name,
+            c.f_name,
+            c.m_name,
+            c.l_name,
+            c.phone_no,
+            b.blanch_name,
+            pr.time_rec,
+            pr.loan_aprov,
+            dat.account_name AS deposit_account,
+            wat.account_name AS withdrawal_account,
+            CASE 
+                WHEN pr.lecod_day < DATE(pr.time_rec) THEN 'Backdated'
+                WHEN pr.lecod_day > DATE(pr.time_rec) THEN 'Prepaid'
+                ELSE 'Normal'
+            END AS payment_type
+        FROM tbl_prev_lecod pr
+        LEFT JOIN tbl_customer c ON c.customer_id = pr.customer_id
+        LEFT JOIN tbl_blanch b ON b.blanch_id = pr.blanch_id
+        LEFT JOIN tbl_employee e ON e.empl_id = pr.empl_id
+        LEFT JOIN tbl_account_transaction dat ON dat.trans_id = pr.trans_id
+        LEFT JOIN tbl_account_transaction wat ON wat.trans_id = pr.with_trans
+        WHERE pr.comp_id = ?
+          AND DATE(pr.time_rec) = ?
+          AND pr.lecod_day != ?
+        ORDER BY pr.prev_id DESC
+    ", [$comp_id, $date, $date]);
+
+    foreach ($data->result() as $r) {
+        $r->total_deducted = $this->get_total_witloan_deducted($r->loan_id);
+        $r->total_penartPaid = $this->get_paid_penart_data($r->loan_id);
+    }
+
+    return $data->result();
+}
+
 	public function get_employee_data($empl_id){
 		$empl = $this->db->query("SELECT * FROM tbl_employee WHERE empl_id = '$empl_id' LIMIT 1");
 	   return $this->zone_current_branch($empl->row(), false);

@@ -218,6 +218,7 @@ $lang['ui_all_loans'] = 'Mikopo Yote';
 $lang['ui_amount_unpaid'] = 'Kiasi Ambacho Hakikulipwa';
 $lang['ui_approved_amount'] = 'Thamani ya Mikopo Iliyopitishwa';
 $lang['ui_back'] = 'Rudi';
+$lang['ui_backdated_payments'] = 'Malipo ya tarehe za nyuma';
 $lang['ui_bad_debts'] = 'Madeni Mabaya';
 $lang['ui_balance'] = 'Salio';
 $lang['ui_balance_ahead'] = 'Salio la Mbele';

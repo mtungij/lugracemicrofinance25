@@ -215,3 +215,86 @@ CREATE TABLE IF NOT EXISTS tbl_employee_zone (
 --     have one keep showing in lists. -------------------------------------------
 UPDATE tbl_position SET position_status = 'close'
 WHERE UPPER(TRIM(position)) IN ('GENERAL MANAGER', 'HUMAN RESOURCE', 'ACCOUNTANT', 'TELLER');
+
+
+-- 11. Old "Management privillage" (system_links / employee_permissions) -------
+--     Admins (position 22) who were limited by the old menu links get the same
+--     limits in System Access, now also enforced on the server. Pages the old
+--     menu never hid (reports, expenses) stay open. Runs once per admin: after
+--     it the admin has access_limited = 1 and is skipped. Does nothing when the
+--     old tables do not exist.
+DROP PROCEDURE IF EXISTS mig_old_link_perms;
+DELIMITER $$
+CREATE PROCEDURE mig_old_link_perms()
+BEGIN
+  IF (SELECT COUNT(*) FROM information_schema.tables
+      WHERE table_schema = DATABASE()
+        AND table_name IN ('system_links', 'employee_permissions')) = 2 THEN
+
+    DROP TEMPORARY TABLE IF EXISTS tmp_link_map;
+    CREATE TEMPORARY TABLE tmp_link_map (
+      link_name VARCHAR(100) NOT NULL,
+      pkey      VARCHAR(30)  NOT NULL,
+      lvl       VARCHAR(30)  NOT NULL
+    ) DEFAULT CHARSET=utf8;
+    INSERT INTO tmp_link_map VALUES
+      ('Register Customer',         'customer',    'add'),
+      ('All customer',              'customer',    'full'),
+      ('Loan Application Form',     'loan',        'view,add'),
+      ('Loan Pending Approve',      'loan',        'full'),
+      ('Approved Loans',            'loan',        'full'),
+      ('Loan Rejected List',        'loan',        'full'),
+      ('Teller Dashboard',          'teller',      'full'),
+      ('Loan withdrawal List',      'teller',      'full'),
+      ('Register Income',           'income',      'full'),
+      ('Penalt Dashboard',          'income',      'full'),
+      ('Processing Fee',            'income',      'full'),
+      ('Share Holders',             'capital',     'full'),
+      ('Add Capitals',              'capital',     'full'),
+      ('Float',                     'capital',     'full'),
+      ('Register Branch',           'branch',      'full'),
+      ('Register Employee',         'employee',    'add'),
+      ('All Employees',             'employee',    'full'),
+      ('Via Sms',                   'comnication', 'full'),
+      ('Loan Category',             'setting',     'full'),
+      ('Loan Fee',                  'setting',     'full'),
+      ('Penart Setting',            'setting',     'full'),
+      ('Interest Formular Setting', 'setting',     'full'),
+      ('Transaction Accounts',      'setting',     'full');
+
+    DROP TEMPORARY TABLE IF EXISTS tmp_link_empl;
+    CREATE TEMPORARY TABLE tmp_link_empl AS
+      SELECT DISTINCT e.empl_id, e.comp_id
+      FROM tbl_employee e
+      JOIN employee_permissions ep ON ep.empl_id = e.empl_id
+      WHERE e.position_id = 22 AND e.access_limited = 0;
+
+    DELETE p FROM tbl_admin_privillage p
+      JOIN tmp_link_empl t ON t.empl_id = p.empl_id;
+
+    INSERT INTO tbl_admin_privillage (comp_id, empl_id, privillage, level)
+      SELECT t.comp_id, t.empl_id, m.pkey,
+             IF(SUM(m.lvl = 'full') > 0, 'full', GROUP_CONCAT(DISTINCT m.lvl))
+      FROM tmp_link_empl t
+      JOIN employee_permissions ep ON ep.empl_id = t.empl_id
+      JOIN system_links l ON l.link_id = ep.link_id AND l.active = 1
+      JOIN tmp_link_map m
+        ON CONVERT(TRIM(l.link_name) USING utf8) = CONVERT(m.link_name USING utf8)
+      GROUP BY t.empl_id, t.comp_id, m.pkey;
+
+    INSERT INTO tbl_admin_privillage (comp_id, empl_id, privillage, level)
+      SELECT t.comp_id, t.empl_id, k.pkey, 'full'
+      FROM tmp_link_empl t
+      JOIN (SELECT 'report' AS pkey UNION ALL SELECT 'expenses') k;
+
+    UPDATE tbl_employee e
+      JOIN tmp_link_empl t ON t.empl_id = e.empl_id
+      SET e.access_limited = 1;
+
+    DROP TEMPORARY TABLE IF EXISTS tmp_link_map;
+    DROP TEMPORARY TABLE IF EXISTS tmp_link_empl;
+  END IF;
+END$$
+DELIMITER ;
+CALL mig_old_link_perms();
+DROP PROCEDURE IF EXISTS mig_old_link_perms;

@@ -142,6 +142,7 @@
                                 <ul>
                                     <li><a href="<?php echo base_url("admin/cash_transaction") ?>"><?php echo lang('ui_general_transactions'); ?></a></li>
                                     <li><a href="<?php echo base_url("admin/penalt_payments") ?>"><?php echo lang('ui_penalt_payments'); ?></a></li>
+                                    <li><a href="<?php echo base_url("admin/backdated") ?>"><?php echo lang('ui_backdated_payments'); ?></a></li>
                                     <!-- <li><a href="</?php echo base_url("admin/interest_payments") ?>"><?php echo lang('ui_principal_interest_collection'); ?></a></li> -->
                                     <li><a href="<?php echo base_url("admin/teller_transaction") ?>"><?php echo lang('ui_teller_officer_cash_transaction'); ?></a></li>
                                     <li><a href="<?php echo base_url("admin/branch_trans") ?>"><?php echo lang('ui_branchwise_transactions'); ?></a></li>
