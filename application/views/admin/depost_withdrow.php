@@ -36,164 +36,19 @@
                     <?php endif; ?>
 
             <div class="row clearfix">
-                <div class="col-lg-12 col-md-12">
-
-                    <div class="card">
-                        <div class="row profile_state">
-                            <div class="col-lg-6 col-6">
-                                <div class="body">
-                                    <!-- <i class="fa fa-thumbs-up"></i> -->
-                                     <?php if ($customer->passport == TRUE) {
-                                     ?>
-                                <div class="profile-image"> <img src="<?php echo base_url().$customer->passport; ?>" class="rounded-circle" alt="customer image" style="width: 130px;height: 130px;">
-                                      </div>
-                                 <?php }else{ ?>
-                                <div class="profile-image"> <img src="<?php echo base_url().'assets/img/male.jpeg'; ?>" class="rounded-circle" alt="customer image" style="width: 130px;height: 130px;">
-                                      </div>
-                                    <?php } ?>
-                                    <small><?php echo @$customer->f_name; ?> <?php echo @$customer->m_name; ?> <?php echo @$customer->l_name; ?></small>
-                                </div>
-                            </div>
-                            <div class="col-lg-6 col-6">
-                                <div class="body">
-                                   <!--  <i class="fa fa-star"></i> -->
-                                   <div class="profile-image"> <img src="<?php echo base_url().'assets/img/sig.jpg'; ?>" class="rounded-circle" alt="Gualantors image" style="width: 130px;height: 135px;">
-                                      </div>
-                                    <small>Gualantors Picture</small>
-                                </div>
-                            </div>
-                           
-                            
-                        </div>
-                    </div>
-                </div>
+<?php
+$pd_ctrl = 'admin';
+include APPPATH . 'views/oficer/incs/payment_dashboard.php';
+// Used by the search box and the deposit / withdraw modals below.
+@$total_deposit = $customer_loan ? $this->queries->get_total_amount_paid_loan($customer_loan->loan_id) : null;
+@$out_stand = $customer_loan ? $this->queries->get_outstand_loan_customer($customer_loan->loan_id) : null;
+?>
 
                 <style>
                     .sam{
                         display: flex;
                     }
                 </style>  
-                <div class="col-lg-12">
-                    <div class="card">
-                          <div class="body">
-                     
-                            
-                            <div class="table-responsive">
-                                <table class="table table-hover j-basic-example dataTable table-custom">
-                                    <thead class="thead-primary">
-                                        <tr>
-                                        <th>Phone Number</th>
-                                        <th>Customer ID</th>
-                                        <th>Withdrawal Date</th>
-                                        <th>End Date</th>
-                                        <th>Loan Amount</th>
-                                        <th>Restoration</th>
-                                        <th>Amount Paid</th>
-                                        <th>Remaining debt</th>
-                                        </tr>
-                                    </thead>
-                                   
-                                    <tbody>
-                                
-                                      <?php @$customer_loan = $this->queries->get_loan_active_customer($customer->customer_id);
-                                         @$total_deposit = $this->queries->get_total_amount_paid_loan($customer_loan->loan_id);
-
-                                         @$out_stand = $this->queries->get_outstand_loan_customer($customer_loan->loan_id);
-                                       ?>
-
-
-
-                                   <?php //print_r($out_stand); ?>
-                                        <tr>
-                                            <td><?php echo @$customer->phone_no; ?></td>
-                                            <td>
-                                                <?php if ($customer_loan->loan_status == 'withdrawal' || $customer_loan->loan_status == 'done' || $customer_loan->loan_status == 'out') {
-                                                 ?>
-                                        <?php echo @$customer->customer_code; ?>
-                                             <?php }else{ ?>
-                                                  C-(XXXXXX)
-                                                <?php } ?>
-                                                    
-                                                </td>
-                                            <td>
-                                            <?php if (@$customer_loan->loan_stat_date == TRUE) {
-                                                 ?>
-                                                <?php echo @$customer_loan->loan_stat_date; ?>
-                                            <?php }elseif (@$customer_loan->loan_stat_date == FALSE) {
-                                             ?>
-                                             YY-MM-DD
-                                             <?php } ?>
-                                                    
-                                                </td>
-                                            <td>
-                                            <?php if (@$customer_loan->loan_end_date == TRUE) {
-                                                 ?>
-                                                 <?php echo substr(@$customer_loan->loan_end_date, 0,10); ?>
-                                            <?php }elseif (@$customer_loan->loan_end_date == FALSE) {
-                                             ?>
-                                             YY-MM-DD
-                                             <?php } ?>
-                                                </td>
-                                            <td><?php echo number_format(@$customer_loan->loan_int); ?></td>
-                                            <td><?php echo number_format(@$customer_loan->restration); ?></td>
-                                            <td>
-                                        <?php if (@$total_deposit->total_Deposit > @$customer_loan->loan_int) {
-                                                 ?>
-                                        <?php echo number_format(@$customer_loan->loan_int); ?>
-                                         <span style="color: red">(<?php echo number_format(@$total_deposit->total_Deposit - @$customer_loan->loan_int); ?>)<span>
-                                             <?php }else{ ?>
-                                                <?php echo number_format(@$total_deposit->total_Deposit); ?>
-                                                <?php } ?>   
-                                                </td>
-                                            <td>
-                                                <?php if (@$total_deposit->total_Deposit > @$customer_loan->loan_int) {
-                                                 ?>
-                                                 0.00
-                                                 <?php }else{ ?>
-                                                <?php echo number_format(@$customer_loan->loan_int - @$total_deposit->total_Deposit ); ?>
-                                                <?php } ?>
-                                                    
-                                                </td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                    </div>
-                </div>
-
-
-                <div class="col-lg-6">
-                    <div class="card">
-                          <div class="body">
-                            <div class="table-responsive">
-                                <table class="table table-hover j-basic-example dataTable table-custom">
-                                    <thead class="thead-primary">
-                                        <tr>
-                                       <th>Opening</th>
-                                        <th>Deposit</th>
-                                        <th>Withdrawal</th>
-                                        <th>Closing</th>
-                                        </tr>
-                                    </thead>
-                                   
-                                    <tbody>
-                                
-                                      
-                                        <tr>
-                                            <td><?php echo number_format($yesterday_balance->total_yesterday_Balance); ?></td>
-                                            <td><?php echo number_format($today_deposit->total_deposit); ?></td>
-                                            <td><?php echo number_format($loanwith->total_loan_with); ?></td>
-                                            <td><?php echo number_format($balance_blanch->today_cash); ?></td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                    </div>
-                </div>
 
 
 
@@ -397,14 +252,14 @@
                     </div>
                      <div class="col-md-6 col-6">
                    
-                     <?php if ($customer_loan->loan_status == 'withdrawal') {
+                     <?php if (@$customer_loan->loan_status == 'withdrawal') {
                       ?>
                 <span>Recovery Amount</span>
-                    <input type="text" class="form-control" value="<?php echo number_format($total_recovery->total_pending); ?>.00" readonly style="color:red"> 
-                <?php }elseif ($customer_loan->loan_status == 'out') {
+                    <input type="text" class="form-control" value="<?php echo number_format(@$total_recovery->total_pending); ?>.00" readonly style="color:red"> 
+                <?php }elseif (@$customer_loan->loan_status == 'out') {
                  ?>
                   <span style="color:red;">Default Amount</span>
-                <input type="text" class="form-control" value="<?php echo number_format($out_stand->total_out); ?>.00" readonly style="color:red"> 
+                <input type="text" class="form-control" value="<?php echo number_format(@$out_stand->total_out); ?>.00" readonly style="color:red"> 
                  <?php }else{ ?>
                     <span>Recovery Amount</span>
                     <input type="text" class="form-control" value="0.00" readonly style="color:red"> 
@@ -414,7 +269,7 @@
 
                     <div class="col-md-6 col-6">
                     <span>Penart</span>
-                    <input type="text" class="form-control" value="<?php echo number_format($total_penart->total_penart - $total_deposit_penart->total_penart_paid); ?>.00" readonly style="color:red">     
+                    <input type="text" class="form-control" value="<?php echo number_format(@$total_penart->total_penart - @$total_deposit_penart->total_penart_paid); ?>.00" readonly style="color:red">     
                     </div>
                     <div class="col-md-6 col-6">
                     <span>Select Account:</span>
@@ -475,7 +330,7 @@
                 <div class="row clearfix">
                     <div class="col-md-6 col-6">
                     <span>Total Withdrawal</span>
-                    <input type="number" class="form-control" name="withdrow" value="<?php echo $remain_balance->balance; ?>" readonly>     
+                    <input type="number" class="form-control" name="withdrow" value="<?php echo @$remain_balance->balance; ?>" readonly>     
                     </div>
                     <div class="col-md-6 col-6">
                     <span>Select Account:</span>
@@ -533,15 +388,15 @@
                 <div class="row clearfix">
                     <div class="col-md-6 col-6">
                     <span>Jumla ya Faini </span>
-                    <input type="text" style="color: red" readonly class="form-control" value="<?php echo number_format($total_penart->total_penart); ?>.00" required>     
+                    <input type="text" style="color: red" readonly class="form-control" value="<?php echo number_format(@$total_penart->total_penart); ?>.00" required>     
                     </div>
                      <div class="col-md-6 col-6">
                     <span>Faini Aliyo lipa </span>
-                    <input type="text" style="color: red" readonly class="form-control" value="<?php echo number_format($total_deposit_penart->total_penart_paid); ?>.00" required>     
+                    <input type="text" style="color: red" readonly class="form-control" value="<?php echo number_format(@$total_deposit_penart->total_penart_paid); ?>.00" required>     
                     </div>
                     <div class="col-md-12 col-12">
                     <span>Faini Iliyo Baki Kulipwa </span>
-                    <input type="text" style="color: red" readonly class="form-control" value="<?php echo number_format($total_penart->total_penart - $total_deposit_penart->total_penart_paid); ?>.00" required>     
+                    <input type="text" style="color: red" readonly class="form-control" value="<?php echo number_format(@$total_penart->total_penart - @$total_deposit_penart->total_penart_paid); ?>.00" required>     
                     </div>
                     
                     <input type="hidden" value="<?php echo $customer_loan->loan_id; ?>" name="loan_id">

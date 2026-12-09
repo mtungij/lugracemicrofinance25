@@ -8710,4 +8710,21 @@ public function get_total_zidi_today($comp_id) {
 
 
 	
+
+	// Data for the repayment dashboard cards (views/oficer/incs/payment_dashboard.php),
+	// shown on the officer and admin customer payment pages.
+	public function payment_dashboard_data($customer)
+	{
+		$customer_loan = $this->get_loan_active_customer($customer->customer_id);
+		$paid = $customer_loan ? $this->get_total_amount_paid_loan($customer_loan->loan_id) : null;
+		return array(
+			'customer_loan' => $customer_loan,
+			'customer_extra' => $this->db->get_where('tbl_sub_customer', array('customer_id' => $customer->customer_id))->row(),
+			'guarantor' => $this->db->order_by('sp_id', 'DESC')->get_where('tbl_sponser', array('customer_id' => $customer->customer_id))->row(),
+			'loan_paid' => $paid ? (float) $paid->total_Deposit : 0,
+			'penalty_leaves' => $customer_loan && $this->db->table_exists('tbl_penalty_leave')
+				? $this->db->order_by('pl_id', 'DESC')->limit(5)->get_where('tbl_penalty_leave', array('loan_id' => $customer_loan->loan_id))->result()
+				: array(),
+		);
+	}
 }

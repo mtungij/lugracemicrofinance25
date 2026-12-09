@@ -1,6 +1,10 @@
 <?php
 // Repayment dashboard cards (customer / loan / guarantor). Needs $customer, $customer_loan,
-// $customer_extra, $guarantor, $loan_paid — see Oficer::payment_dashboard_data().
+// $customer_extra, $guarantor, $loan_paid — see Queries::payment_dashboard_data().
+// Optional $pd_ctrl = 'admin' on admin pages: links go to admin/, and the parts only
+// the officer has (repayment schedule, document upload) are left out.
+$pd_ctrl = (isset($pd_ctrl) && $pd_ctrl === 'admin') ? 'admin' : 'oficer';
+$pd_officer = $pd_ctrl === 'oficer';
 ?>
 <?php if (!empty($customer)):
     $pd_name = trim($customer->f_name . ' ' . $customer->m_name . ' ' . $customer->l_name);
@@ -78,7 +82,7 @@ html[data-theme="dark"] .pd-loan th { background: rgba(16,185,129,.18); color: #
             <div class="pd-phone"><?php echo html_escape($customer->phone_no); ?></div>
             <?php if ($customer_loan): ?>
             <div class="pd-links">
-                <?php if (in_array($customer_loan->loan_status, array('withdrawal', 'out', 'done'), true)): ?>
+                <?php if ($pd_officer && in_array($customer_loan->loan_status, array('withdrawal', 'out', 'done'), true)): ?>
                 <a class="pd-pill" href="<?php echo base_url('oficer/loan_schedule/' . (int) $customer_loan->loan_id); ?>"><?php echo lang('ui_pd_schedule'); ?></a>
                 <?php endif; ?>
             </div>
@@ -94,14 +98,14 @@ html[data-theme="dark"] .pd-loan th { background: rgba(16,185,129,.18); color: #
         </div>
         <div class="pd-docs">
             <h6>&#128206; <?php echo lang('ui_pd_customer_docs'); ?>:</h6>
-            <?php echo form_open_multipart('oficer/upload_loan_documents/' . (int) $customer->customer_id); ?>
-                <input type="hidden" name="who" value="customer">
+            <?php if ($pd_officer) { echo form_open_multipart('oficer/upload_loan_documents/' . (int) $customer->customer_id); } ?>
+                <?php if ($pd_officer): ?><input type="hidden" name="who" value="customer"><?php endif; ?>
                 <label><?php echo $pd_doc($customer_extra ? $customer_extra->id_letter_file : '', lang('ui_id_letter') . ' (PDF)'); ?></label>
-                <input type="file" name="id_letter_file" accept="application/pdf,.pdf">
+                <?php if ($pd_officer): ?><input type="file" name="id_letter_file" accept="application/pdf,.pdf"><?php endif; ?>
                 <label><?php echo $pd_doc($customer_extra ? $customer_extra->id_card_file : '', lang('ui_id_card') . ' (PDF)'); ?></label>
-                <input type="file" name="id_card_file" accept="application/pdf,.pdf">
-                <div><button type="submit" class="btn btn-primary btn-sm"><?php echo lang('ui_pd_upload'); ?></button></div>
-            <?php echo form_close(); ?>
+                <?php if ($pd_officer): ?><input type="file" name="id_card_file" accept="application/pdf,.pdf">
+                <div><button type="submit" class="btn btn-primary btn-sm"><?php echo lang('ui_pd_upload'); ?></button></div><?php endif; ?>
+            <?php if ($pd_officer) { echo form_close(); } ?>
         </div>
     </div>
 </div>
@@ -115,7 +119,7 @@ html[data-theme="dark"] .pd-loan th { background: rgba(16,185,129,.18); color: #
                 <?php echo sprintf(lang('ui_pd_not_given'), html_escape($pd_status)); ?><br>
                 <?php echo lang('ui_pd_requested'); ?>: <b><?php echo number_format((float) $customer_loan->how_loan); ?></b>
                 <?php if (in_array($customer_loan->loan_status, array('open', 'aproved'), true)): ?>
-                <div style="margin-top:10px"><a class="pd-pill" href="<?php echo base_url('oficer/loan_pending'); ?>"><?php echo lang('ui_pd_go_pending'); ?> &rarr;</a></div>
+                <div style="margin-top:10px"><a class="pd-pill" href="<?php echo base_url($pd_ctrl . '/loan_pending'); ?>"><?php echo lang('ui_pd_go_pending'); ?> &rarr;</a></div>
                 <?php endif; ?>
             </div>
         <?php elseif ($customer_loan): ?>
@@ -161,14 +165,14 @@ html[data-theme="dark"] .pd-loan th { background: rgba(16,185,129,.18); color: #
         </div>
         <div class="pd-docs">
             <h6>&#128206; <?php echo lang('ui_pd_sponsor_docs'); ?>:</h6>
-            <?php echo form_open_multipart('oficer/upload_loan_documents/' . (int) $customer->customer_id); ?>
-                <input type="hidden" name="who" value="sponsor">
+            <?php if ($pd_officer) { echo form_open_multipart('oficer/upload_loan_documents/' . (int) $customer->customer_id); } ?>
+                <?php if ($pd_officer): ?><input type="hidden" name="who" value="sponsor"><?php endif; ?>
                 <label><?php echo $pd_doc($guarantor->sp_id_letter, lang('ui_sp_id_letter') . ' (PDF)'); ?></label>
-                <input type="file" name="sp_id_letter" accept="application/pdf,.pdf">
+                <?php if ($pd_officer): ?><input type="file" name="sp_id_letter" accept="application/pdf,.pdf"><?php endif; ?>
                 <label><?php echo $pd_doc($guarantor->sp_id_card, lang('ui_sp_id_card') . ' (PDF)'); ?></label>
-                <input type="file" name="sp_id_card" accept="application/pdf,.pdf">
-                <div><button type="submit" class="btn btn-primary btn-sm"><?php echo lang('ui_pd_upload'); ?></button></div>
-            <?php echo form_close(); ?>
+                <?php if ($pd_officer): ?><input type="file" name="sp_id_card" accept="application/pdf,.pdf">
+                <div><button type="submit" class="btn btn-primary btn-sm"><?php echo lang('ui_pd_upload'); ?></button></div><?php endif; ?>
+            <?php if ($pd_officer) { echo form_close(); } ?>
         </div>
         <?php else: ?>
             <div class="pd-empty pd-center"><?php echo lang('ui_pd_no_guarantor'); ?></div>

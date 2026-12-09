@@ -3615,56 +3615,34 @@ public function disburse($loan_id){
 
 
 	public function search_customerData(){
-    $this->load->model('queries');
-    $comp_id = $this->session->userdata('comp_id');
-    $yesterday_balance = $this->queries->get_yesterday_balance_comp($comp_id);
-    $today_deposit = $this->queries->get_total_today_deposit_comp($comp_id);
-    $loanwith = $this->queries->get_loan_withdrawal_today_company($comp_id);
-    $balance_blanch = $this->queries->get_today_cash_balancecompany($comp_id);
-     // print_r($balance_blanch);
-     //       exit();
-    $customery = $this->queries->get_allcustomerDatagroup($comp_id);
-    $customer_id = $this->input->post('customer_id');
-    $comp_id = $this->input->post('comp_id');
-    $customer = $this->queries->search_CustomerLoan($customer_id);
-    @$blanch_id = $customer->blanch_id;
-    $acount = $this->queries->get_customer_account_verfied($blanch_id);
-    $repayments =$this->queries->get_total_repayment_days($customer_id);
-    $paid_days =$this->queries->get_total_repaid_days($customer_id);
-    $missed_days = $this->queries-> get_total_missed_days($customer_id);
-    $missed_amount =$this->queries->get_total_missed_amount($customer_id);
-    $loan_status= $this->queries->get_customer_status($customer_id);
-    $sponsors =$this->queries->get_latest_sponsor_data($customer_id);
-   
-//  echo "<pre>";
-//   print_r($sponsors);
-//            exit();
-
-
-   
-
-    $this->load->view('admin/search_loan_customer',['customer'=>$customer,'customery'=>$customery,'acount'=>$acount,'yesterday_balance'=>$yesterday_balance,'today_deposit'=>$today_deposit,'loanwith'=>$loanwith,
-    'balance_blanch'=>$balance_blanch , 'repayments' => $repayments, 'paid_days'=>$paid_days ,
-  'missed_days' => $missed_days , 'loan_status' =>$loan_status , 'sponsors' => $sponsors]);
+    // POST from the search box, or ?customer_id= when coming back.
+    $customer_id = $this->input->post('customer_id') ?: $this->input->get('customer_id');
+    $this->customer_payment_page('admin/search_loan_customer', $customer_id);
 }
 
-
 public function data_with_depost($customer_id){
-	$this->load->model('queries');
+    $this->customer_payment_page('admin/depost_withdrow', $customer_id);
+}
+
+// Customer payment page: customer / loan / guarantor cards (same as the officer's),
+// the payment history and the deposit / withdraw forms. Own company only.
+private function customer_payment_page($view, $customer_id){
+    $this->load->model('queries');
     $comp_id = $this->session->userdata('comp_id');
-    $yesterday_balance = $this->queries->get_yesterday_balance_comp($comp_id);
-    $today_deposit = $this->queries->get_total_today_deposit_comp($comp_id);
-    $loanwith = $this->queries->get_loan_withdrawal_today_company($comp_id);
-    $balance_blanch = $this->queries->get_today_cash_balancecompany($comp_id);
-     // print_r($balance_blanch);
-    $customer = $this->queries->search_CustomerLoan($customer_id);
-    $customery = $this->queries->get_allcustomerDatagroup($comp_id);
-    $customer_id = $this->input->post('customer_id');
-    $comp_id = $this->input->post('comp_id');
-    
-    @$blanch_id = $customer->blanch_id;
-    $acount = $this->queries->get_customer_account_verfied($blanch_id);
-	$this->load->view('admin/depost_withdrow',['customer'=>$customer,'customery'=>$customery,'acount'=>$acount,'yesterday_balance'=>$yesterday_balance,'today_deposit'=>$today_deposit,'loanwith'=>$loanwith,'balance_blanch'=>$balance_blanch]);
+    $customer = $this->queries->search_CustomerLoan((int) $customer_id);
+    if (!$customer || (int) $customer->comp_id !== (int) $comp_id) {
+        $this->session->set_flashdata('error', lang('ui_customer_not_found'));
+        return redirect('admin/teller_dashboard');
+    }
+    $this->load->view($view, array_merge(
+        array(
+            'customer' => $customer,
+            'customery' => $this->queries->get_allcustomerDatagroup($comp_id),
+            'acount' => $this->queries->get_customer_account_verfied($customer->blanch_id),
+            'pd_ctrl' => 'admin',
+        ),
+        $this->queries->payment_dashboard_data($customer)
+    ));
 }
 
 
