@@ -3,7 +3,7 @@ RewriteEngine on
 # manifest.json and sw.js must be real files for the app to be installable (PWA).
 # (Only this list is used on purpose: serving every existing file would also
 # expose files such as SQL dumps or vendor/ in the web root.)
-RewriteCond $1 !^(index\.php|assets|images|js|css|uploads|favicon\.png|manifest\.json|sw\.js)
+RewriteCond $1 !^(index\.php|assets|images|js|css|uploads|favicon\.png|manifest\.json|manifest-super\.json|sw\.js)
 RewriteRule ^(.*)$ ./index.php/$1 [L]
 
 # Never serve dotfiles such as .env

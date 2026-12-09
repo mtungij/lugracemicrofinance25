@@ -15,6 +15,7 @@ $fmt_date = function ($d) { return $d ? date('d/m/Y', strtotime($d)) : '—'; };
 <meta name="robots" content="noindex">
 <title>Malipo ya Huduma · Mikoposoft</title>
 <link rel="icon" type="image/png" href="<?php echo base_url('assets/img/pwa/icon-32.png'); ?>">
+<?php include APPPATH . 'views/super_admin/_pwa_head.php'; ?>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root { --cyan:#0891b2; --cyan-d:#0e7490; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --bg:#f1f5f9; --card:#fff; }

@@ -11,6 +11,7 @@ $err = $this->session->flashdata('mass');
 <meta name="referrer" content="no-referrer">
 <title>Uthibitisho · Super Admin · Mikoposoft</title>
 <link rel="icon" type="image/png" href="<?php echo base_url('assets/img/pwa/icon-32.png'); ?>">
+<?php include APPPATH . 'views/super_admin/_pwa_head.php'; ?>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 * { box-sizing: border-box; }
