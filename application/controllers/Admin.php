@@ -6238,10 +6238,10 @@ public function restore_customer($customer_id)
     $comp_id = $this->session->userdata('comp_id');
     $blanch = $this->queries->get_blanch($comp_id);
 
-    $new_pending = $this->queries->get_total_loan_pendingComp($comp_id);
+    $new_pending = $this->queries->add_loan_progress($this->queries->get_total_loan_pendingComp($comp_id));
     $total_pending_new = $this->queries->get_total_pend_loan_company($comp_id);
 
-    $old_newpend = $this->queries->get_pending_reportLoancompany($comp_id);
+    $old_newpend = $this->queries->add_loan_progress($this->queries->get_pending_reportLoancompany($comp_id));
     $pend = $this->queries->get_sun_loanPendingcompany($comp_id);
 
 

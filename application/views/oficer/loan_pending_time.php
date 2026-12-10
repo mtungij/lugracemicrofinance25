@@ -43,6 +43,7 @@
                                         <th><?php echo $this->lang->line("customer_name_menu"); ?></th>
                                         <th><?php echo $this->lang->line("phone_number_menu"); ?></th>
                                         <th><?php echo $this->lang->line("loan_amount_appy_menu"); ?></th>
+                                        <th><?php echo lang('ui_pend_paid'); ?></th><th><?php echo lang('ui_pend_remain'); ?></th><th><?php echo lang('ui_pend_days'); ?></th>
                                         <th><?php echo $this->lang->line("loan_duration_menu"); ?></th>
                                         <th><?php echo $this->lang->line("Pending_Amount_menu"); ?></th>
                                         <th><?php echo $this->lang->line("penart_menu"); ?></th>
@@ -59,6 +60,7 @@
                                    <!--  <td><?php //echo $loan_aproveds->blanch_name; ?></td> -->
                                     <td><?php echo $loan_pending_new->phone_no; ?></td>
                                     <td><?php echo number_format($loan_pending_new->loan_int) ?></td>
+                                    <td><?php echo number_format($loan_pending_new->paid_amount); ?></td><td><?php echo number_format($loan_pending_new->remain_amount); ?></td><td><?php echo $loan_pending_new->remain_days === null ? '&mdash;' : ($loan_pending_new->remain_days < 0 ? '<span class="text-danger">' . sprintf(lang('ui_pd_days_over'), -$loan_pending_new->remain_days) . '</span>' : $loan_pending_new->remain_days); ?></td>
                                     <td>
                                         <?php if ($loan_pending_new->day == 1) {
                                                  echo "Daily";
@@ -98,6 +100,7 @@
                                    <!--  <td></td> -->
                                     <td></td>
                                     <td></td>
+                                    <td></td><td></td><td></td>
                                     <td></td>
                                     <td><b><?php echo number_format($new_total_pending->total_pending); ?></b></td>
                                     <td><b><?php //echo number_format($total_loanwith->total_loan_int); ?></b></td>
@@ -136,6 +139,7 @@
                                         <th><?php echo $this->lang->line("customer_name_menu"); ?></th>
                                         <th><?php echo $this->lang->line("phone_number_menu"); ?></th>
                                         <th><?php echo $this->lang->line("loan_amount_appy_menu"); ?></th>
+                                        <th><?php echo lang('ui_pend_paid'); ?></th><th><?php echo lang('ui_pend_remain'); ?></th><th><?php echo lang('ui_pend_days'); ?></th>
                                         <th><?php echo $this->lang->line("loan_duration_menu"); ?></th>
                                         <th><?php echo $this->lang->line("Pending_Amount_menu"); ?></th>
                                         <th><?php echo $this->lang->line("date_menu"); ?></th>
@@ -151,6 +155,7 @@
                                    <!--  <td><?php //echo $loan_aproveds->blanch_name; ?></td> -->
                                     <td><?php echo $loan_pends->phone_no; ?></td>
                                     <td><?php echo number_format($loan_pends->loan_int) ?></td>
+                                    <td><?php echo number_format($loan_pends->paid_amount); ?></td><td><?php echo number_format($loan_pends->remain_amount); ?></td><td><?php echo $loan_pends->remain_days === null ? '&mdash;' : ($loan_pends->remain_days < 0 ? '<span class="text-danger">' . sprintf(lang('ui_pd_days_over'), -$loan_pends->remain_days) . '</span>' : $loan_pends->remain_days); ?></td>
                                     <td>
                                         <?php if ($loan_pends->day == 1) {
                                                  echo "Daily";
@@ -181,6 +186,7 @@
                                     <td></td>
                                     <td></td>
                                     <td></td>
+                                    <td></td><td></td><td></td>
                                     <td></td>
                                     <td><?php echo number_format($pend->total_pending); ?></td>
                                     <td><b><?php //echo number_format($total_loanwith->total_loan_with); ?></b></td>

@@ -5577,10 +5577,10 @@ public function loan_pending_time(){
     $blanch_data = $this->queries->get_blanchData($blanch_id);
     $empl_data = $this->queries->get_employee_data($empl_id);
 
-    $loan_pending_new = $this->queries->get_total_loan_pending($blanch_id);
+    $loan_pending_new = $this->queries->add_loan_progress($this->queries->get_total_loan_pending($blanch_id));
     $new_total_pending = $this->queries->get_total_pend_loan($blanch_id);
 
-    $loan_pend = $this->queries->get_pending_reportLoanblanch($blanch_id);
+    $loan_pend = $this->queries->add_loan_progress($this->queries->get_pending_reportLoanblanch($blanch_id));
     $pend = $this->queries->get_sun_loanPendingBlanch($blanch_id);
     //      echo "<pre>";
     // print_r($new_total_pending);

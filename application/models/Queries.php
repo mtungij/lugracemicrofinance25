@@ -5510,6 +5510,32 @@ private function pending_total_rows($where){
 		WHERE $where AND pt.total_pend > 0 AND" . $this->pending_current_loan_sql('l');
 }
 
+// Pending lists: for each row (needs loan_id and loan_int) add paid_amount,
+// remain_amount and remain_days (days to the contract end; negative = overdue,
+// null when no end date). One query per list, not per row.
+public function add_loan_progress(array $rows){
+	$ids = array();
+	foreach ($rows as $r) { if (!empty($r->loan_id)) { $ids[(int) $r->loan_id] = true; } }
+	$paid = $end = array();
+	if ($ids) {
+		$in = implode(',', array_keys($ids));
+		foreach ($this->db->query("SELECT loan_id, SUM(depost) AS paid FROM tbl_depost WHERE loan_id IN ($in) GROUP BY loan_id")->result() as $x) {
+			$paid[$x->loan_id] = (float) $x->paid;
+		}
+		foreach ($this->db->query("SELECT loan_id, MAX(loan_end_date) AS e FROM tbl_outstand WHERE loan_id IN ($in) GROUP BY loan_id")->result() as $x) {
+			$end[$x->loan_id] = $x->e;
+		}
+	}
+	$today = strtotime(date('Y-m-d'));
+	foreach ($rows as $r) {
+		$id = (int) @$r->loan_id;
+		$r->paid_amount = isset($paid[$id]) ? $paid[$id] : 0;
+		$r->remain_amount = max(0, (float) @$r->loan_int - $r->paid_amount);
+		$r->remain_days = !empty($end[$id]) ? (int) floor((strtotime(substr($end[$id], 0, 10)) - $today) / 86400) : null;
+	}
+	return $rows;
+}
+
 public function get_total_loan_pending($blanch_id){
 	$data = $this->db->query("SELECT pt.loan_id,pt.total_pend,pt.date,l.loan_int,l.day,c.f_name,c.m_name,c.l_name,c.phone_no,b.blanch_name,b.blanch_id,pt.blanch_id FROM (" . $this->pending_total_rows("pt.blanch_id = " . (int) $blanch_id) . " GROUP BY pt.loan_id) pt JOIN tbl_loans l ON l.loan_id = pt.loan_id JOIN tbl_blanch b ON b.blanch_id = pt.blanch_id JOIN tbl_customer c ON c.customer_id = pt.customer_id ORDER BY pt.date DESC");
 
