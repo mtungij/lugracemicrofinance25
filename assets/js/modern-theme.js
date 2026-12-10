@@ -41,7 +41,37 @@
         }
 
         setupInstall();
+        setupCrumbToggle();
     });
+
+    // ---- Phones: the sidebar button sits next to the breadcrumb, not alone in the top bar ----
+    // (CSS shows .crumb-toggle and hides the top-bar button only below 768px.)
+    function setupCrumbToggle() {
+        var main = document.querySelector('#main-content > .container-fluid');
+        var topBtn = document.querySelector('.navbar-fixed-top .btn-toggle-offcanvas');
+        if (!main || !topBtn) return;
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'crumb-toggle';
+        btn.setAttribute('aria-label', 'Menu');
+        btn.innerHTML = topBtn.innerHTML;
+        btn.addEventListener('click', function (e) {
+            e.stopPropagation(); // a click inside #main-content closes the sidebar
+            document.body.classList.toggle('offcanvas-active');
+        });
+        var row = document.createElement('div');
+        row.className = 'crumb-row';
+        var crumb = main.querySelector('.block-header .breadcrumb');
+        if (crumb) {
+            crumb.parentNode.insertBefore(row, crumb);
+            row.appendChild(btn);
+            row.appendChild(crumb);
+        } else {
+            row.appendChild(btn);
+            main.insertBefore(row, main.firstChild);
+        }
+        document.body.classList.add('has-crumb-toggle');
+    }
 
     // ---- Install "Mikoposoft" as an app (PWA) ----
     function isInstalled() {
