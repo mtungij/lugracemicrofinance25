@@ -77,7 +77,8 @@ BEGIN
         FETCH cur INTO t;
         IF done THEN LEAVE rd; END IF;
         IF t IN (_utf8mb4'tbl_admin_privillage' COLLATE utf8mb4_unicode_ci, _utf8mb4'tbl_empl_priv' COLLATE utf8mb4_unicode_ci,
-                 _utf8mb4'tbl_privellage' COLLATE utf8mb4_unicode_ci, _utf8mb4'tbl_employee_zone' COLLATE utf8mb4_unicode_ci) THEN
+                 _utf8mb4'tbl_privellage' COLLATE utf8mb4_unicode_ci, _utf8mb4'tbl_employee_zone' COLLATE utf8mb4_unicode_ci,
+                 _utf8mb4'employee_permissions' COLLATE utf8mb4_unicode_ci) THEN
             -- Access settings: the kept employee keeps its own.
             SET @q = CONCAT('DELETE FROM `', t, '` WHERE empl_id = ', p_drop);
         ELSE
