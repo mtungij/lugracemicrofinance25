@@ -63,10 +63,6 @@
                                
                                 
                             </div>
-                                <div class="text-center">
-                                <button type="submit" class="btn btn-primary"><i class="icon-pencil">Search</i></button>
-                               
-                                </div>
                             
                             <?php echo form_close();  ?>
                         </div>
