@@ -181,27 +181,50 @@
 
 
 
-                            <div class="row clearfix">
-                                <div class="col-md-4">
-  <div class="body bg-success text-light">
-                                        <h4><i class="icon-wallet"></i> <?= number_format($today_deposit, ) ?></h4>
-                                        <span><?php echo lang('ui_today_payment'); ?></span>
-                                    </div>
-                                </div>
-                                <div class="col-md-4">
-                                    <div class="body bg-info text-light">
-                                        <h4><i class="icon-wallet"></i><?= number_format($today_principal) ?></h4>
-                                        <span><?php echo lang('ui_principal_paid_today'); ?></span>
-                                    </div>
-                                </div>
-                                <div class="col-md-4">
-                                    <div class="body bg-primary text-light">
-                                        <h4><i class="icon-wallet"></i><?= number_format( $today_interest) ?></h4>
-                                        <span><?php echo lang('ui_interest_paid_today'); ?></span>
-                                    </div>
-                                </div>
-                                
+            <div class="row clearfix">
+                <div class="col-lg-4 col-md-6">
+                    <div class="card top_counter currency_state grad-cyan">
+                    <a href="<?php echo base_url('admin/today_receved_loan'); ?>">
+                        <div class="body">
+                            <div class="icon"><?php echo ui_icon('wallet'); ?></div>
+                            <div class="content">
+                                <div class="text"><strong><?php echo lang('ui_today_payment'); ?></strong></div>
+                                <h5 class="number"><small class="cur">TZS</small> <?= number_format((float) $today_deposit) ?></h5>
+                                <div class="sub"><?php echo lang('ui_sub_today_received'); ?> &rarr;</div>
                             </div>
+                        </div>
+                    </a>
+                    </div>
+                </div>
+                <div class="col-lg-4 col-md-6">
+                    <div class="card top_counter currency_state grad-cyan">
+                    <a href="<?php echo base_url('admin/daily_report'); ?>">
+                        <div class="body">
+                            <div class="icon"><?php echo ui_icon('banknote'); ?></div>
+                            <div class="content">
+                                <div class="text"><strong><?php echo lang('ui_principal_paid_today'); ?></strong></div>
+                                <h5 class="number"><small class="cur">TZS</small> <?= number_format((float) $today_principal) ?></h5>
+                                <div class="sub"><?php echo lang('ui_sub_daily_report'); ?> &rarr;</div>
+                            </div>
+                        </div>
+                    </a>
+                    </div>
+                </div>
+                <div class="col-lg-4 col-md-6">
+                    <div class="card top_counter currency_state grad-cyan">
+                    <a href="<?php echo base_url('admin/daily_report'); ?>">
+                        <div class="body">
+                            <div class="icon"><?php echo ui_icon('trending-up'); ?></div>
+                            <div class="content">
+                                <div class="text"><strong><?php echo lang('ui_interest_paid_today'); ?></strong></div>
+                                <h5 class="number"><small class="cur">TZS</small> <?= number_format((float) $today_interest) ?></h5>
+                                <div class="sub"><?php echo lang('ui_sub_daily_report'); ?> &rarr;</div>
+                            </div>
+                        </div>
+                    </a>
+                    </div>
+                </div>
+            </div>
                 </div>
 
                                 <?php 
