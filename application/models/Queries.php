@@ -1594,14 +1594,14 @@ public function get_guarator_data($customer_id, $comp_id) {
 
 	public function get_pending_reportLoanblanch($blanch_id){
 		$pend = date("Y-m-d");
-		$data = $this->db->query("SELECT * FROM tbl_loan_pending lp LEFT JOIN tbl_customer c ON c.customer_id = lp.customer_id LEFT JOIN tbl_blanch b ON b.blanch_id = lp.blanch_id LEFT JOIN tbl_loans l ON l.loan_id = lp.loan_id WHERE lp.blanch_id = '$blanch_id' AND action_date >='$pend'");
+		$data = $this->db->query("SELECT * FROM tbl_loan_pending lp LEFT JOIN tbl_customer c ON c.customer_id = lp.customer_id LEFT JOIN tbl_blanch b ON b.blanch_id = lp.blanch_id JOIN tbl_loans l ON l.loan_id = lp.loan_id WHERE lp.blanch_id = '$blanch_id' AND action_date >='$pend' AND" . $this->pending_current_loan_sql('l'));
 		 return $data->result();
 	}
 
 
 	public function get_pending_reportLoancompany($comp_id){
 		$pend = date("Y-m-d");
-		$data = $this->db->query("SELECT * FROM tbl_loan_pending lp LEFT JOIN tbl_customer c ON c.customer_id = lp.customer_id LEFT JOIN tbl_blanch b ON b.blanch_id = lp.blanch_id LEFT JOIN tbl_loans l ON l.loan_id = lp.loan_id WHERE lp.comp_id = '$comp_id' AND action_date >='$pend'");
+		$data = $this->db->query("SELECT * FROM tbl_loan_pending lp LEFT JOIN tbl_customer c ON c.customer_id = lp.customer_id LEFT JOIN tbl_blanch b ON b.blanch_id = lp.blanch_id JOIN tbl_loans l ON l.loan_id = lp.loan_id WHERE lp.comp_id = '$comp_id' AND action_date >='$pend' AND" . $this->pending_current_loan_sql('l'));
 		 return $data->result();
 	}
 
@@ -2312,7 +2312,7 @@ public function update_password_data($comp_id, $userdata)
 
     public function get_sun_loanPending($comp_id){
     	$pend = date("Y-m-d");
-    	$pending = $this->db->query("SELECT SUM(return_total) AS total_pending FROM tbl_loan_pending WHERE comp_id = '$comp_id' AND action_date >='$pend'");
+    	$pending = $this->db->query("SELECT SUM(lp.return_total) AS total_pending FROM tbl_loan_pending lp JOIN tbl_loans l ON l.loan_id = lp.loan_id WHERE lp.comp_id = '$comp_id' AND lp.action_date >='$pend' AND" . $this->pending_current_loan_sql('l'));
     	return $pending->row();
 
     }
@@ -2328,13 +2328,13 @@ public function update_password_data($comp_id, $userdata)
 
     public function get_sun_loanPendingBlanch($blanch_id){
     	$pend = date("Y-m-d");
-    	$pending = $this->db->query("SELECT SUM(return_total) AS total_pending FROM tbl_loan_pending WHERE blanch_id = '$blanch_id' AND action_date >='$pend'");
+    	$pending = $this->db->query("SELECT SUM(lp.return_total) AS total_pending FROM tbl_loan_pending lp JOIN tbl_loans l ON l.loan_id = lp.loan_id WHERE lp.blanch_id = '$blanch_id' AND lp.action_date >='$pend' AND" . $this->pending_current_loan_sql('l'));
     	return $pending->row();
 
     }
     public function get_sun_loanPendingcompany($comp_id){
     	$pend = date("Y-m-d");
-    	$pending = $this->db->query("SELECT SUM(return_total) AS total_pending FROM tbl_loan_pending WHERE comp_id = '$comp_id' AND action_date >='$pend'");
+    	$pending = $this->db->query("SELECT SUM(lp.return_total) AS total_pending FROM tbl_loan_pending lp JOIN tbl_loans l ON l.loan_id = lp.loan_id WHERE lp.comp_id = '$comp_id' AND lp.action_date >='$pend' AND" . $this->pending_current_loan_sql('l'));
     	return $pending->row();
 
     }
@@ -5493,8 +5493,25 @@ public function get_loan_option($loan_ID){
 
 
 
+// Pending (arrears) pages: only the customer's current loan counts. Rows left
+// behind by finished loans, or by an older loan once a newer one was given out,
+// are ignored. $l is the tbl_loans alias.
+public function pending_current_loan_sql($l = 'l'){
+	return " $l.loan_status IN ('withdrawal','out')
+		AND NOT EXISTS (SELECT 1 FROM tbl_loans nl WHERE nl.customer_id = $l.customer_id AND nl.loan_id > $l.loan_id
+		                AND nl.loan_status IN ('disbarsed','withdrawal','out','done')) ";
+}
+
+// One row per loan from tbl_pending_total (latest amount), current loans only.
+private function pending_total_rows($where){
+	return "SELECT pt.* FROM tbl_pending_total pt
+		JOIN (SELECT loan_id, MAX(date) AS d FROM tbl_pending_total GROUP BY loan_id) lt ON lt.loan_id = pt.loan_id AND lt.d <=> pt.date
+		JOIN tbl_loans l ON l.loan_id = pt.loan_id
+		WHERE $where AND pt.total_pend > 0 AND" . $this->pending_current_loan_sql('l');
+}
+
 public function get_total_loan_pending($blanch_id){
-	$data = $this->db->query("SELECT pt.loan_id,pt.total_pend,pt.date,l.loan_int,l.day,c.f_name,c.m_name,c.l_name,c.phone_no,b.blanch_name,b.blanch_id,pt.blanch_id FROM tbl_pending_total pt JOIN tbl_loans l ON l.loan_id = pt.loan_id JOIN tbl_blanch b ON b.blanch_id = pt.blanch_id JOIN tbl_customer c ON c.customer_id = pt.customer_id  WHERE pt.blanch_id = '$blanch_id' AND total_pend IS NOT FALSE ");
+	$data = $this->db->query("SELECT pt.loan_id,pt.total_pend,pt.date,l.loan_int,l.day,c.f_name,c.m_name,c.l_name,c.phone_no,b.blanch_name,b.blanch_id,pt.blanch_id FROM (" . $this->pending_total_rows("pt.blanch_id = " . (int) $blanch_id) . " GROUP BY pt.loan_id) pt JOIN tbl_loans l ON l.loan_id = pt.loan_id JOIN tbl_blanch b ON b.blanch_id = pt.blanch_id JOIN tbl_customer c ON c.customer_id = pt.customer_id ORDER BY pt.date DESC");
 
 	foreach ($data->result() as $r) {
 		$r->total_penart_amount = $this->get_total_penartData($r->loan_id);
@@ -5514,13 +5531,13 @@ public function get_paypenart_data_loan($loan_id){
 
 
 public function get_total_pend_loan($blanch_id){
-	$data = $this->db->query("SELECT SUM(total_pend) AS total_pending FROM tbl_pending_total WHERE blanch_id = '$blanch_id'");
+	$data = $this->db->query("SELECT SUM(x.total_pend) AS total_pending FROM (" . $this->pending_total_rows("pt.blanch_id = " . (int) $blanch_id) . " GROUP BY pt.loan_id) x");
 	return $data->row();
 }
 
 
 public function get_total_loan_pendingComp($comp_id){
-	$data = $this->db->query("SELECT b.blanch_name,c.f_name,c.m_name,c.l_name,c.phone_no,l.loan_int,l.session,l.day,pt.total_pend,l.loan_id,pt.date FROM tbl_pending_total pt JOIN tbl_loans l ON l.loan_id = pt.loan_id JOIN tbl_blanch b ON b.blanch_id = pt.blanch_id JOIN tbl_customer c ON c.customer_id = pt.customer_id WHERE pt.comp_id = '$comp_id' AND total_pend IS NOT FALSE ");
+	$data = $this->db->query("SELECT b.blanch_name,c.f_name,c.m_name,c.l_name,c.phone_no,l.loan_int,l.session,l.day,pt.total_pend,l.loan_id,pt.date FROM (" . $this->pending_total_rows("pt.comp_id = " . (int) $comp_id) . " GROUP BY pt.loan_id) pt JOIN tbl_loans l ON l.loan_id = pt.loan_id JOIN tbl_blanch b ON b.blanch_id = pt.blanch_id JOIN tbl_customer c ON c.customer_id = pt.customer_id ORDER BY pt.date DESC");
 
 	foreach ($data->result() as $r) {
 	 $r->total_penart = $this->get_total_penart_pending($r->loan_id);
@@ -5588,7 +5605,7 @@ public function get_pay_penart_loan($loan_id){
 
 
 public function get_total_pend_loan_company($comp_id){
-	$data = $this->db->query("SELECT SUM(total_pend) AS total_pending FROM tbl_pending_total WHERE comp_id = '$comp_id'");
+	$data = $this->db->query("SELECT SUM(x.total_pend) AS total_pending FROM (" . $this->pending_total_rows("pt.comp_id = " . (int) $comp_id) . " GROUP BY pt.loan_id) x");
 	return $data->row();
 }
 
