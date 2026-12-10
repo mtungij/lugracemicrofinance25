@@ -42,6 +42,7 @@
                                 <a href="" data-toggle="modal" data-target="#addcontact2" class="btn btn-primary"><i class="icon-calendar">Filter</i></a>
                                 <?php if (count($data) > 0 || count($datas) > 0): ?>
                                  <a href="<?php echo base_url('admin/loan_withdrawal_pdf?' . http_build_query(array('from' => $from, 'to' => $to, 'blanch_id' => $blanch_id, 'duration' => (string) @$duration))); ?>" class="btn btn-danger"><i class="fa fa-file-pdf-o"></i> Download PDF</a>
+                                 <a href="<?php echo base_url('admin/loan_withdrawal_excel?' . http_build_query(array('from' => $from, 'to' => $to, 'blanch_id' => $blanch_id, 'duration' => (string) @$duration))); ?>" class="btn btn-success"><i class="fa fa-file-excel-o"></i> Download Excel</a>
                                 <?php endif; ?>
                             </div>    
                          </div>

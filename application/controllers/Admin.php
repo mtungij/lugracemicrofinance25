@@ -3300,8 +3300,20 @@ public function disburse($loan_id){
   ]);
 	}
 
-	// Filtered loan withdrawals as PDF: same branch / dates / duration as the page.
+	// Filtered loan withdrawals as PDF / Excel: same branch / dates / duration as the page.
 	public function loan_withdrawal_pdf(){
+		list($comp_id, $title, $headers, $rows, $file) = $this->loan_withdrawal_export();
+		pdf_table_download($this->queries->get_companyData($comp_id), $title, $headers, $rows, $file);
+	}
+
+	public function loan_withdrawal_excel(){
+		list($comp_id, $title, $headers, $rows, $file) = $this->loan_withdrawal_export();
+		$this->load->helper('xlsx');
+		$comp = $this->queries->get_companyData($comp_id);
+		xlsx_download($file, $headers, $rows, strtoupper((string) @$comp->comp_name) . ' - ' . $title);
+	}
+
+	private function loan_withdrawal_export(){
 		$this->load->model('queries');
 		$comp_id = (int) $this->session->userdata('comp_id');
 		$from = (string) $this->input->get('from');
@@ -3336,7 +3348,7 @@ public function disburse($loan_id){
 		}
 		$out[] = array('TOTAL', '', '', '', (float) $t_aprove, (float) $t_int, '', '', '', '', '', '');
 		$title = 'LOAN WITHDRAWAL - ' . $branch_label . ($duration ? ' - ' . strtoupper($duration) : '') . ' - ' . $from . ' TO ' . $to;
-		pdf_table_download($this->queries->get_companyData($comp_id), $title,
+		return array($comp_id, $title,
 			array('S/No.', 'Branch', 'Customer', 'Loan Product', 'Loan Withdrawal', 'Principal + Interest', 'Method', 'Duration',
 				'Repayments', 'Restoration', 'Withdrawal Date', 'End Date'),
 			$out, 'loan_withdrawal_' . $from . '_' . $to . ($duration ? '_' . $duration : ''));
