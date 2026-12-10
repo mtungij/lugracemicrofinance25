@@ -21,7 +21,7 @@ DELIMITER $$
 CREATE PROCEDURE check_employee_refs(IN p_find VARCHAR(100))
 BEGIN
     DECLARE done INT DEFAULT 0;
-    DECLARE t VARCHAR(64);
+    DECLARE t VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
     DECLARE cur CURSOR FOR
         SELECT table_name FROM information_schema.columns
         WHERE table_schema = DATABASE() AND column_name = 'empl_id' AND table_name <> 'tbl_employee'
@@ -35,7 +35,9 @@ BEGIN
         FROM tbl_employee e
         LEFT JOIN tbl_blanch b ON b.blanch_id = e.blanch_id
         LEFT JOIN tbl_position p ON p.position_id = e.position_id
-        WHERE e.username = p_find OR e.empl_name LIKE CONCAT('%', p_find, '%');
+        -- Compare in one collation: tables and this procedure may use different ones.
+        WHERE CONVERT(e.username USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(p_find USING utf8mb4) COLLATE utf8mb4_unicode_ci
+           OR CONVERT(e.empl_name USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', CONVERT(p_find USING utf8mb4) COLLATE utf8mb4_unicode_ci, '%');
     SELECT * FROM tmp_dup ORDER BY empl_id;
 
     DROP TEMPORARY TABLE IF EXISTS tmp_refs;
@@ -55,7 +57,7 @@ END$$
 CREATE PROCEDURE merge_employee(IN p_keep INT, IN p_drop INT)
 BEGIN
     DECLARE done INT DEFAULT 0;
-    DECLARE t VARCHAR(64);
+    DECLARE t VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
     DECLARE cur CURSOR FOR
         SELECT table_name FROM information_schema.columns
         WHERE table_schema = DATABASE() AND column_name = 'empl_id' AND table_name <> 'tbl_employee'
@@ -74,7 +76,8 @@ BEGIN
     rd: LOOP
         FETCH cur INTO t;
         IF done THEN LEAVE rd; END IF;
-        IF t IN ('tbl_admin_privillage', 'tbl_empl_priv', 'tbl_privellage', 'tbl_employee_zone') THEN
+        IF t IN (_utf8mb4'tbl_admin_privillage' COLLATE utf8mb4_unicode_ci, _utf8mb4'tbl_empl_priv' COLLATE utf8mb4_unicode_ci,
+                 _utf8mb4'tbl_privellage' COLLATE utf8mb4_unicode_ci, _utf8mb4'tbl_employee_zone' COLLATE utf8mb4_unicode_ci) THEN
             -- Access settings: the kept employee keeps its own.
             SET @q = CONCAT('DELETE FROM `', t, '` WHERE empl_id = ', p_drop);
         ELSE
