@@ -254,10 +254,6 @@
             $('#loaderIcon').css('visibility', 'visible');
             $('#loaderIcon').show();
         });
-        // Search as soon as a customer is picked (no "Search" button).
-        $('#login_form select[name="customer_id"]').on('change', function () {
-            if (this.value) { $('#login_form').trigger('submit'); }
-        });
     })
 </script>
 

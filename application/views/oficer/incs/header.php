@@ -65,7 +65,7 @@
 window.EVAMO_SW_URL = '<?php echo base_url(); ?>sw.js';
 </script>
 <link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/modern-theme.css?v=9">
-<script src="<?php echo base_url(); ?>assets/js/modern-theme.js?v=4"></script>
+<script src="<?php echo base_url(); ?>assets/js/modern-theme.js?v=5"></script>
 </head>
 <body class="theme-cyan">
 

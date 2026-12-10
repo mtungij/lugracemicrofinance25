@@ -42,7 +42,32 @@
 
         setupInstall();
         setupCrumbToggle();
+        setupAutoCustomerSearch();
     });
+
+    // ---- Customer search forms: open the customer as soon as one is picked (no Search button) ----
+    // Applies to any form whose only field is a customer_id select (teller dashboard, deposit,
+    // loan application, statements...). Forms with more fields keep their button.
+    function setupAutoCustomerSearch() {
+        var $ = window.jQuery;
+        if (!$) { return; }
+        $('form').each(function () {
+            var form = this, $f = $(form);
+            var $sel = $f.find('select[name="customer_id"]');
+            if ($sel.length !== 1) { return; }
+            var others = $f.find('input, select, textarea').filter(function () {
+                return this !== $sel[0] && this.type !== 'hidden' && this.type !== 'submit' && this.type !== 'button'
+                    && !$(this).hasClass('select2-search__field');
+            });
+            if (others.length) { return; }
+            $f.find('button[type="submit"], input[type="submit"]').hide();
+            $sel.on('change', function () {
+                if (!this.value || form.dataset.autoSent) { return; }
+                form.dataset.autoSent = '1';
+                $f.trigger('submit'); // runs page handlers (loader), then submits
+            });
+        });
+    }
 
     // ---- Phones: the sidebar button sits next to the breadcrumb, not alone in the top bar ----
     // (CSS shows .crumb-toggle and hides the top-bar button only below 768px.)
