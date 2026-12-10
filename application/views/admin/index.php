@@ -46,27 +46,21 @@
           $blanchs = $this->queries->get_blanch($comp_id);
                  ?>
                 
-                <div class="col-lg-12 col-md-12">
-                    <div class="card">
-                        <div class="header">
-                            <h2><?php echo $this->lang->line("revenue_menu"); ?></h2>
-                             <ul class="header-dropdown">
-                                 <li class="dropdown">
-                                    <a href="javascript:void(0);" class="dropdown-toggle btn btn-primary" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false"><i class="icon-size-actual"></i><?php echo lang('ui_branches'); ?></a>
-                                    <ul class="dropdown-menu dropdown-menu-right">
-                                        <?php foreach ($blanch as $blanchs):
-                                        $blanch_total_capital = $this->queries->get_total_blanch_account($blanchs->blanch_id);
-                                         //print_r($blanch_total_capital);
-                                         ?>
-
-                                        <li class="c"><a href="<?php echo base_url("admin/view_blanchPanel/{$blanchs->blanch_id}") ?>"><?php echo $blanchs->blanch_name; ?> - <?php echo number_format($blanch_total_capital->total_blanch_amount); ?></a></li>
-                                         <?php endforeach; ?>
-                                    </ul>
-                                </li>
-                            </ul>
-
-                        </div>
-                        <div class="body">
+                <div class="col-12">
+                    <style>
+                        .dash-branch { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
+                        .dash-branch label { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--muted, #64748b); }
+                        .dash-branch select { max-width: 320px; border-radius: 10px; }
+                    </style>
+                    <div class="dash-branch">
+                        <label for="dashBranch"><?php echo lang('ui_dash_branch'); ?></label>
+                        <select id="dashBranch" class="form-control" onchange="if (this.value) { location.href = this.value; }">
+                            <option value=""><?php echo lang('ui_dash_all_branches'); ?></option>
+                            <?php foreach ($blanch as $blanchs): ?>
+                            <option value="<?php echo base_url('admin/view_blanchPanel/' . (int) $blanchs->blanch_id); ?>"><?php echo html_escape($blanchs->blanch_name); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
 
                         <div class="row clearfix">
                 <div class="col-lg-3 col-md-6">
@@ -208,9 +202,6 @@
                                 </div>
                                 
                             </div>
-                            <!-- <div id="total_revenue" class="ct-chart m-t-20"></div> -->
-                        </div>
-                    </div>
                 </div>
 
                                 <?php 
