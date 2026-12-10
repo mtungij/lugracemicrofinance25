@@ -1816,16 +1816,25 @@ public function print_customer_status($blanch_id,$comp_id,$customer_status){
 
 
 public function print_allCustomer(){
+	@ini_set('memory_limit', '1024M');
+	@set_time_limit(300);
 	$this->load->model('queries');
 	$comp_id = (int) $this->session->userdata('comp_id');
 	$customer = $this->queries->get_allcutomer($comp_id);
 	$compdata = $this->queries->get_companyData($comp_id);
 
 	$mpdf = new \Mpdf\Mpdf(mpdf_config(['mode' => 'utf-8','format' => 'A4-L','orientation' => 'L']));
+	$mpdf->simpleTables = true;
+	$mpdf->packTableData = true;
 	$mpdf->SetTitle('All Customers');
-	$html = $this->load->view('admin/customer_report_pdf',['compdata'=>$compdata,'customer'=>$customer],true);
 	$mpdf->SetFooter('{DATE d-m-Y H:i}||{PAGENO}/{nbpg}');
-	$mpdf->WriteHTML($html);
+	$view = 'admin/customer_report_pdf';
+	$mpdf->WriteHTML($this->load->view($view, ['part' => 'css'], true), \Mpdf\HTMLParserMode::HEADER_CSS);
+	$mpdf->WriteHTML($this->load->view($view, ['part' => 'head', 'compdata' => $compdata, 'total' => count($customer)], true), \Mpdf\HTMLParserMode::HTML_BODY);
+	foreach (array_chunk($customer, 300) as $n => $chunk) {
+		$mpdf->WriteHTML($this->load->view($view, ['part' => 'rows', 'chunk' => $chunk, 'start' => $n * 300 + 1], true), \Mpdf\HTMLParserMode::HTML_BODY);
+	}
+	unset($customer);
 	$mpdf->Output('all_customers_'.date('Y-m-d').'.pdf', 'D');
 }
 
