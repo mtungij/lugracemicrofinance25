@@ -780,6 +780,7 @@ $lang['ui_penalt_payments'] = 'Malipo ya Faini';
 $lang['ui_penalties'] = 'FAINI';
 $lang['ui_penart_setting'] = 'Mpangilio wa Faini';
 $lang['ui_pend_days'] = 'Siku Zilizobaki';
+$lang['ui_pend_disbursed'] = 'Tarehe ya Kutolewa';
 $lang['ui_pend_paid'] = 'Kilicholipwa';
 $lang['ui_pend_remain'] = 'Deni Lililobaki';
 $lang['ui_perm_act_add'] = 'Kusajili';

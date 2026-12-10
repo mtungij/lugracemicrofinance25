@@ -5511,19 +5511,24 @@ private function pending_total_rows($where){
 }
 
 // Pending lists: for each row (needs loan_id and loan_int) add paid_amount,
-// remain_amount and remain_days (days to the contract end; negative = overdue,
-// null when no end date). One query per list, not per row.
+// remain_amount, remain_days (days to the contract end; negative = overdue,
+// null when no end date), start_date (disbursed) and loan_state ('in' | 'out').
+// One query per list, not per row.
 public function add_loan_progress(array $rows){
 	$ids = array();
 	foreach ($rows as $r) { if (!empty($r->loan_id)) { $ids[(int) $r->loan_id] = true; } }
-	$paid = $end = array();
+	$paid = $end = $start = $status = array();
 	if ($ids) {
 		$in = implode(',', array_keys($ids));
 		foreach ($this->db->query("SELECT loan_id, SUM(depost) AS paid FROM tbl_depost WHERE loan_id IN ($in) GROUP BY loan_id")->result() as $x) {
 			$paid[$x->loan_id] = (float) $x->paid;
 		}
-		foreach ($this->db->query("SELECT loan_id, MAX(loan_end_date) AS e FROM tbl_outstand WHERE loan_id IN ($in) GROUP BY loan_id")->result() as $x) {
+		foreach ($this->db->query("SELECT loan_id, MAX(loan_end_date) AS e, MIN(loan_stat_date) AS s FROM tbl_outstand WHERE loan_id IN ($in) GROUP BY loan_id")->result() as $x) {
 			$end[$x->loan_id] = $x->e;
+			$start[$x->loan_id] = $x->s;
+		}
+		foreach ($this->db->query("SELECT loan_id, loan_status FROM tbl_loans WHERE loan_id IN ($in)")->result() as $x) {
+			$status[$x->loan_id] = $x->loan_status;
 		}
 	}
 	$today = strtotime(date('Y-m-d'));
@@ -5532,6 +5537,8 @@ public function add_loan_progress(array $rows){
 		$r->paid_amount = isset($paid[$id]) ? $paid[$id] : 0;
 		$r->remain_amount = max(0, (float) @$r->loan_int - $r->paid_amount);
 		$r->remain_days = !empty($end[$id]) ? (int) floor((strtotime(substr($end[$id], 0, 10)) - $today) / 86400) : null;
+		$r->start_date = !empty($start[$id]) ? substr($start[$id], 0, 10) : '';
+		$r->loan_state = (isset($status[$id]) && $status[$id] === 'out') || ($r->remain_days !== null && $r->remain_days < 0) ? 'out' : 'in';
 	}
 	return $rows;
 }

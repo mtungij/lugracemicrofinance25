@@ -782,6 +782,7 @@ $lang['ui_penalt_payments'] = 'Penalt Payments';
 $lang['ui_penalties'] = 'PENALTIES';
 $lang['ui_penart_setting'] = 'Penart Setting';
 $lang['ui_pend_days'] = 'Remain Days';
+$lang['ui_pend_disbursed'] = 'Disbursed Date';
 $lang['ui_pend_paid'] = 'Paid Amount';
 $lang['ui_pend_remain'] = 'Remain Amount';
 $lang['ui_perm_act_add'] = 'Register';
