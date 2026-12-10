@@ -30,6 +30,7 @@
 <h2>All Customer </h2>
 <div class="pull-right">
    <a href="<?php echo base_url('admin/print_allCustomer'); ?>" class="btn btn-danger"><i class="fa fa-file-pdf-o"></i> Download PDF</a>
+   <a href="<?php echo base_url('admin/excel_allCustomer'); ?>" class="btn btn-success"><i class="fa fa-file-excel-o"></i> Download Excel</a>
    <a href="" class="btn btn-primary" data-toggle="modal" data-target="#addcontact2"><i class="icon-pencil">Filter</i></a> 
 </div>    
  </div>

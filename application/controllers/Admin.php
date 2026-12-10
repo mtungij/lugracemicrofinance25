@@ -1830,6 +1830,26 @@ public function print_allCustomer(){
 }
 
 
+public function excel_allCustomer(){
+	$this->load->model('queries');
+	$this->load->helper('xlsx');
+	$comp_id = (int) $this->session->userdata('comp_id');
+	$customer = $this->queries->get_allcutomer($comp_id);
+	$compdata = $this->queries->get_companyData($comp_id);
+	$status = array('open' => 'Active', 'close' => 'Done', 'pending' => 'Pending', 'out' => 'Default');
+	$rows = array();
+	$no = 1;
+	foreach ($customer as $c) {
+		$rows[] = array($no++, $c->customer_code, trim($c->f_name.' '.$c->m_name.' '.$c->l_name), $c->date_birth,
+			$c->age ? (int) $c->age : '', $c->gender, $c->phone_no, $c->blanch_name, $c->district, $c->ward, $c->street,
+			isset($status[$c->customer_status]) ? $status[$c->customer_status] : $c->customer_status);
+	}
+	xlsx_download('all_customers_'.date('Y-m-d'),
+		array('S/No.', 'Customer ID', 'Customer Name', 'Date of Birth', 'Age', 'Gender', 'Phone', 'Branch', 'District', 'Ward', 'Street', 'Status'),
+		$rows, strtoupper((string) @$compdata->comp_name).' - ALL CUSTOMERS ('.count($rows).')');
+}
+
+
 public function delete_capital($capital_id,$comp_id){
 	$this->load->model('queries');
 	$old_capital = $this->queries->get_capital_balance($capital_id);
