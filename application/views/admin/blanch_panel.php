@@ -8,7 +8,7 @@
                 <div class="row">
 
                     <div class="col-lg-6 col-md-8 col-sm-12">
-                        <h7 class="c"><a href="javascript:void(0);" class="btn btn-xs btn-link btn-toggle-fullwidth"><i class="fa fa-arrow-left"></i></a><?php echo $compdata->comp_name; ?> / <?php echo $blanch_datas->blanchNic_name; ?></h7>
+                        <h2><?php echo html_escape($compdata->comp_name); ?> / <?php echo html_escape($branch->blanch_name); ?></h2>
 
                         <ul class="breadcrumb">
                             <li class="breadcrumb-item"><a href="<?php echo base_url("admin/index"); ?>"><i class="icon-home"></i></a></li>                            
@@ -44,65 +44,7 @@
                     <?php endif; ?>
             <div class="row clearfix">
                 
-                <div class="col-lg-12 col-md-12">
-                    <div class="card">
-                        <div class="header">
-                            <h2><?php echo $this->lang->line("revenue_menu"); ?></h2>
-                            <ul class="header-dropdown">
-                                
-                                <li class="dropdown">
-                                    <a href="javascript:void(0);" class="dropdown-toggle btn btn-primary" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false"><i class="icon-size-actual"></i>Branches</a>
-                                    <ul class="dropdown-menu dropdown-menu-right">
-                                        <?php foreach ($blanch as $blanchs):
-                                        $blanch_total_capital = $this->queries->get_total_blanch_account($blanchs->blanch_id);
-                                         //print_r($blanch_total_capital);
-                                         ?>
-
-                                        <li class="c"><a href="<?php echo base_url("admin/view_blanchPanel/{$blanchs->blanch_id}") ?>"><?php echo $blanchs->blanch_name; ?> - <?php echo number_format($blanch_total_capital->total_blanch_amount); ?></a></li>
-                                         <?php endforeach; ?>
-                                    </ul>
-                                </li>
-                            </ul>
-
-                        </div>
-                        <?php 
-                        $blanch_total = $this->queries->get_total_blanch_account($blanch_id);
-                        $loan_dis_int = $this->queries->get_loan_with_drawal($blanch_id);
-                        $default = $this->queries->get_default_loan($blanch_id);
-                        //print_r($default);
-                         ?>
-                        <div class="body">
-                            <div class="row clearfix">
-                                <div class="col-md-3">
-                                    <div class="body bg-success text-light">
-                                        <h4><i class="icon-wallet"></i> <?php echo number_format($blanch_total->total_blanch_amount); ?></h4>
-                                        <span><?php echo $this->lang->line("main_account_menu"); ?></span>
-                                    </div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="body bg-warning text-light">
-                                        <h4><i class="icon-wallet"></i> <?php echo number_format($loan_dis_int->toptal_loan_disbures); ?></h4>
-                                        <span><?php echo $this->lang->line("disburse_loan_menu"); ?></span>
-                                    </div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="body bg-primary text-light">
-                                        <h4><i class="icon-wallet"></i>  <?php echo number_format($loan_dis_int->total_loan_int); ?></h4>
-                                        <span><?php echo $this->lang->line("expectation_menu"); ?></span>
-                                    </div>
-                                </div>
-                                 <div class="col-md-3">
-                                <?php //print_r($loan_out); ?>
-                                    <div class="body bg-danger text-light">
-                                        <h4><i class="icon-wallet"></i> <?php echo number_format($default->total_default); ?></h4>
-                                        <span><?php echo $this->lang->line("outstand_menu"); ?></span>
-                                    </div>
-                                </div>
-                            </div>
-                            <!-- <div id="total_revenue" class="ct-chart m-t-20"></div> -->
-                        </div>
-                    </div>
-                </div>
+<?php include APPPATH . 'views/admin/incs/dash_cards.php'; ?>
             
      
                 <?php 

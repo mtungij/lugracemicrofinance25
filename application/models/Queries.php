@@ -1013,7 +1013,7 @@ public function get_sum_interest_paid_current_month($comp_id)
 }
 
 
-public function get_today_total_depost($comp_id)
+public function get_today_total_depost($comp_id, $blanch_id = null)
 {
     $today = date('Y-m-d');
 
@@ -1021,13 +1021,14 @@ public function get_today_total_depost($comp_id)
         ->from('tbl_depost d')
         ->where('d.comp_id', $comp_id)
         ->where('d.depost_day', $today)
+        ->where($blanch_id !== null ? array('d.blanch_id' => (int) $blanch_id) : array())
         ->get();
 
     return $query->row()->total_depost;
 }
 
 
-public function get_sum_principal_paid_today($comp_id)
+public function get_sum_principal_paid_today($comp_id, $blanch_id = null)
 {
     $today = date('Y-m-d'); // Get today's date
 
@@ -1038,6 +1039,7 @@ public function get_sum_principal_paid_today($comp_id)
         ->join('tbl_loans l', 'd.loan_id = l.loan_id')
         ->where('d.comp_id', $comp_id)
         ->where('d.depost_day', $today)
+        ->where($blanch_id !== null ? array('d.blanch_id' => (int) $blanch_id) : array())
         ->get();
 
     // Return the total principal paid for today (or 0 if no records found)
@@ -1045,7 +1047,7 @@ public function get_sum_principal_paid_today($comp_id)
 }
 
 
-public function get_sum_interest_paid_today($comp_id)
+public function get_sum_interest_paid_today($comp_id, $blanch_id = null)
 {
     $today = date('Y-m-d'); // Get today's date
 
@@ -1056,6 +1058,7 @@ public function get_sum_interest_paid_today($comp_id)
         ->join('tbl_loans l', 'd.loan_id = l.loan_id')
         ->where('d.comp_id', $comp_id)
         ->where('d.depost_day', $today)
+        ->where($blanch_id !== null ? array('d.blanch_id' => (int) $blanch_id) : array())
         ->get();
 
     // Return the total interest paid for today (or 0 if no records found)

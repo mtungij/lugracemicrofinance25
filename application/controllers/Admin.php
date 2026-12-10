@@ -60,27 +60,7 @@ class Admin extends CI_Controller {
   $total_interest_monthly = $this->queries->get_total_loan_interest_current_month($comp_id);
   $montly_interest = $this->queries->get_interest_of_current_month($comp_id);
   $customer_monthly = $this->queries->get_customer_withdrawal_current_month($comp_id);
-  $today_expected = $this->queries->get_today_expected_collection($comp_id);
-  $upcoming_deadlines = $this->queries->get_upcoming_loan_deadlines($comp_id, 7);
-  $upcoming_summary = (object) [
-      'customers' => count(array_unique(array_column($upcoming_deadlines, 'customer_id'))),
-      'loans'     => count($upcoming_deadlines),
-      'balance'   => array_sum(array_column($upcoming_deadlines, 'balance')),
-  ];
-  $finished_not_borrowed = count($this->queries->get_finished_not_reborrowed($comp_id, 14));
-  $paid_ahead_rows = $this->queries->get_customers_paid_ahead($comp_id);
-  $paid_ahead = (object) [
-      'customers' => count(array_unique(array_column($paid_ahead_rows, 'customer_id'))),
-      'amount'    => array_sum(array_column($paid_ahead_rows, 'advance')),
-  ];
-  $loan_requests = $this->queries->get_loan_status_summary($comp_id, 'open');
-  $approved_loans = $this->queries->get_loan_status_summary($comp_id, 'aproved');
-  $penalty_today = $this->queries->get_penalty_paid_today($comp_id);
-  $missed_rows = $this->queries->get_missed_yesterday($comp_id);
-  $missed_yesterday = (object) [
-      'customers' => count(array_unique(array_column($missed_rows, 'customer_id'))),
-      'amount'    => array_sum(array_column($missed_rows, 'shortfall')),
-  ];
+  extract($this->dash_card_data($comp_id));
   $total_withdraw_last_month = $this->queries-> get_total_withdrawal_last_month($comp_id);
   $monthly_income = $this ->queries->get_monthly_income_detail($comp_id);
   $total_monthly_income =$this->queries->get_sum_monthly_income($comp_id);
@@ -93,9 +73,6 @@ class Admin extends CI_Controller {
   $total_zidi = $this->queries->get_total_zidi_for_month($comp_id);
   $payments=  $this->queries->get_depost_with_monthly_interest_principal($comp_id);
   $monthly_interest = $this->queries->get_sum_interest_paid_current_month($comp_id);
-  $today_deposit = $this->queries->get_today_total_depost($comp_id);
-  $today_principal = $this->queries->get_sum_principal_paid_today($comp_id);
-  $today_interest= $this->queries->get_sum_interest_paid_today($comp_id);
   $loan_request_data = $this->queries->get_loan_request($comp_id);
   $total_loan_requested = $loan_request_data->loan_request ?? 0;
 
@@ -10980,19 +10957,50 @@ public function send_staff_sms($empl_id,$comp_id,$loan_status){
 
 
 
+   // Figures for the dashboard stat cards (views/admin/incs/dash_cards.php), for the
+   // whole company or, with $blanch_id, for one branch.
+   private function dash_card_data($comp_id, $blanch_id = null){
+        $upcoming = $this->queries->get_upcoming_loan_deadlines($comp_id, 7, $blanch_id);
+        $ahead = $this->queries->get_customers_paid_ahead($comp_id, $blanch_id);
+        $missed = $this->queries->get_missed_yesterday($comp_id, $blanch_id);
+        return array(
+            'today_expected' => $this->queries->get_today_expected_collection($comp_id, $blanch_id),
+            'upcoming_summary' => (object) array(
+                'customers' => count(array_unique(array_column($upcoming, 'customer_id'))),
+                'loans'     => count($upcoming),
+                'balance'   => array_sum(array_column($upcoming, 'balance')),
+            ),
+            'finished_not_borrowed' => count($this->queries->get_finished_not_reborrowed($comp_id, 14, $blanch_id)),
+            'paid_ahead' => (object) array(
+                'customers' => count(array_unique(array_column($ahead, 'customer_id'))),
+                'amount'    => array_sum(array_column($ahead, 'advance')),
+            ),
+            'loan_requests' => $this->queries->get_loan_status_summary($comp_id, 'open', $blanch_id),
+            'approved_loans' => $this->queries->get_loan_status_summary($comp_id, 'aproved', $blanch_id),
+            'penalty_today' => $this->queries->get_penalty_paid_today($comp_id, $blanch_id),
+            'missed_yesterday' => (object) array(
+                'customers' => count(array_unique(array_column($missed, 'customer_id'))),
+                'amount'    => array_sum(array_column($missed, 'shortfall')),
+            ),
+            'today_deposit' => $this->queries->get_today_total_depost($comp_id, $blanch_id),
+            'today_principal' => $this->queries->get_sum_principal_paid_today($comp_id, $blanch_id),
+            'today_interest' => $this->queries->get_sum_interest_paid_today($comp_id, $blanch_id),
+        );
+   }
+
    public function view_blanchPanel($blanch_id){
         $this->load->model('queries');
         $comp_id = $this->session->userdata('comp_id');
-        $blanch = $this->queries->get_blanchd($comp_id);
+        $branch = $this->db->get_where('tbl_blanch', array('blanch_id' => (int) $blanch_id, 'comp_id' => (int) $comp_id))->row();
+        if (!$branch) { return redirect('admin/index'); } // another company's branch
+        $blanch_id = (int) $branch->blanch_id;
         $blanch_datas = $this->queries->get_managerBlanch($blanch_id);
         $compdata = $this->queries->get_comp_data($comp_id);
-
-
- 	    
-        // print_r( $blanch);
-        //    exit();
-        
-        $this->load->view('admin/blanch_panel',['blanch'=>$blanch,'blanch_datas'=>$blanch_datas,'blanch_id'=>$blanch_id,'compdata'=>$compdata]);
+        $this->load->view('admin/blanch_panel', array_merge(
+            array('blanch' => $this->queries->get_blanch($comp_id), 'blanch_datas' => $blanch_datas, 'blanch_id' => $blanch_id,
+                  'compdata' => $compdata, 'branch' => $branch, 'dash_branch' => $blanch_id),
+            $this->dash_card_data($comp_id, $blanch_id)
+        ));
     }
 
 
