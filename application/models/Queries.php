@@ -6207,7 +6207,10 @@ public function check_empl_privillage($position_id,$empl_id,$comp_id){
             l.method,
             at.account_name,
             ot.loan_stat_date,
-			ot.loan_end_date
+			ot.loan_end_date,
+            l.penat_status,
+            l.blanch_id,
+            l.customer_id
         FROM tbl_outstand ot 
         LEFT JOIN tbl_loans l ON l.loan_id = ot.loan_id 
         JOIN tbl_blanch b ON b.blanch_id = l.blanch_id 
