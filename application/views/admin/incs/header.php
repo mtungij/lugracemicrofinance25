@@ -109,7 +109,7 @@ button:focus {
 (function(){try{var t=localStorage.getItem('evamo-theme');if(t==='dark'||(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();
 window.EVAMO_SW_URL = '<?php echo base_url(); ?>sw.js';
 </script>
-<link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/modern-theme.css?v=8">
+<link rel="stylesheet" href="<?php echo base_url(); ?>assets/css/modern-theme.css?v=9">
 <script src="<?php echo base_url(); ?>assets/js/modern-theme.js?v=4"></script>
 </head>
 <body class="theme-cyan">

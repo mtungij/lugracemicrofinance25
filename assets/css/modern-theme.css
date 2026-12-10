@@ -324,7 +324,18 @@ html[data-theme="dark"] .top_counter .content .sub { color: #22d3ee; }
 .btn-default, .btn-light { background: var(--surface-2) !important; color: var(--text) !important; border-color: var(--border) !important; }
 .btn-link { color: var(--primary-600); }
 .bg-primary, .badge-primary { background-color: var(--primary-600) !important; }
-.badge-info { background: var(--primary) !important; }
+/* Badges: solid colour + white number, readable in light and dark mode
+   (the old theme drew them as outlines in the same colour as the text). */
+.badge { border: 0 !important; border-radius: 999px !important; padding: 4px 10px !important; font-weight: 700 !important; font-size: 12px !important; line-height: 1.3; color: #fff !important; min-width: 28px; }
+.badge-info      { background: #0891b2 !important; }
+.badge-primary   { background: var(--primary-600, #0891b2) !important; }
+.badge-success   { background: #059669 !important; }
+.badge-danger    { background: #dc2626 !important; }
+.badge-warning   { background: #d97706 !important; }
+.badge-secondary, .badge-default { background: #475569 !important; }
+.badge-dark      { background: #1e293b !important; }
+.badge-light     { background: var(--surface-2, #f1f5f9) !important; color: var(--text, #0f172a) !important; }
+html[data-theme="dark"] .badge-secondary, html[data-theme="dark"] .badge-default { background: #64748b !important; }
 .text-primary, .text-info { color: var(--primary-600) !important; }
 .page-item.active .page-link { background: var(--primary-600) !important; border-color: var(--primary-600) !important; color: #fff !important; }
 
