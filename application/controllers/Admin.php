@@ -6488,7 +6488,21 @@ echo $this->queries->fetch_loan_list($this->input->post('customer_id'));
     $customer = $this->queries->search_CustomerLoan($customer_id);
     if ($customer && (int) $customer->comp_id !== (int) $comp_id) { show_404(); }
 
-    $this->load->view('admin/search_account',['customer'=>$customer,'customery'=>$customery,'customer_id'=>$customer_id,'loan_id'=>$loan_id]);
+    // All the customer's loans (newest first); without a chosen loan, show the newest.
+    $loans = array();
+    if ($customer) {
+        $loans = $this->db->query("SELECT l.loan_id, l.loan_code, l.how_loan, l.loan_aprove, l.loan_int, l.day, l.session, l.rate,
+                l.loan_status, lc.loan_name, ot.loan_stat_date, ot.loan_end_date
+            FROM tbl_loans l
+            LEFT JOIN tbl_loan_category lc ON lc.category_id = l.category_id
+            LEFT JOIN (SELECT loan_id, MIN(loan_stat_date) AS loan_stat_date, MAX(loan_end_date) AS loan_end_date
+                       FROM tbl_outstand GROUP BY loan_id) ot ON ot.loan_id = l.loan_id
+            WHERE l.customer_id = ? AND l.comp_id = ?
+            ORDER BY l.loan_id DESC", array((int) $customer->customer_id, (int) $comp_id))->result();
+        if (!$loan_id && $loans) { $loan_id = (int) $loans[0]->loan_id; }
+    }
+
+    $this->load->view('admin/search_account',['customer'=>$customer,'customery'=>$customery,'customer_id'=>$customer_id,'loan_id'=>$loan_id,'loans'=>$loans]);
     }
 
 
