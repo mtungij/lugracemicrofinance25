@@ -81,7 +81,9 @@ html[data-theme="dark"] .pd-loan th { background: rgba(16,185,129,.18); color: #
             <p class="pd-name"><?php echo html_escape($pd_name); ?></p>
             <?php if ($pd_nick !== ''): ?><div class="pd-nick">(<?php echo html_escape($pd_nick); ?>)</div><?php endif; ?>
             <div class="pd-phone"><?php echo html_escape($customer->phone_no); ?></div>
+            <?php if ($pd_ctrl === 'admin'): ?>
             <button type="button" class="btn btn-info pd-edit" data-toggle="modal" data-target="#pdEditCustomer">&#128100; <?php echo lang('ui_pd_edit_phone'); ?></button>
+            <?php endif; ?>
             <?php if ($customer_loan): ?>
             <div class="pd-links">
                 <?php if (in_array($customer_loan->loan_status, array('withdrawal', 'out', 'done'), true)): ?>
@@ -165,7 +167,9 @@ html[data-theme="dark"] .pd-loan th { background: rgba(16,185,129,.18); color: #
             <div><b><?php echo lang('ui_pd_relation'); ?></b><span><?php echo html_escape($guarantor->sp_relation); ?></span></div>
             <div><b><?php echo lang('ui_pd_business'); ?></b><span><?php echo html_escape($guarantor->sp_bussines_area); ?></span></div>
         </div>
+        <?php if ($pd_ctrl === 'admin'): ?>
         <button type="button" class="btn btn-info pd-edit" data-toggle="modal" data-target="#pdEditSponsor">&#129309; <?php echo lang('ui_pd_edit_sp_btn'); ?></button>
+        <?php endif; ?>
         <div class="pd-docs">
             <h6>&#128206; <?php echo lang('ui_pd_sponsor_docs'); ?>:</h6>
             <?php echo form_open_multipart($pd_ctrl . '/upload_loan_documents/' . (int) $customer->customer_id); ?>
@@ -182,6 +186,7 @@ html[data-theme="dark"] .pd-loan th { background: rgba(16,185,129,.18); color: #
         <?php endif; ?>
     </div>
 </div>
+<?php if ($pd_ctrl === 'admin'): // edit modals: admin only ?>
 <?php
 // Edit modals (borrower / guarantor). Saved by {ctrl}/update_party_info.
 $pd_field = function ($name, $label, $value, $extra = '') {
@@ -236,5 +241,6 @@ $pd_field = function ($name, $label, $value, $extra = '') {
   </div></div>
 </div>
 <?php endif; ?>
+<?php endif; // admin edit modals ?>
 <?php endif; ?>
 

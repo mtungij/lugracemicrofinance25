@@ -2867,23 +2867,6 @@ public function request_penalty_leave($loan_id){
 
 // Upload the customer's or the guarantor's PDFs (identification letter, ID
 // card) from the payments dashboard. POST, multipart; who = customer|sponsor.
-// Repayment dashboard: edit the borrower's or guarantor's details in a modal.
-public function update_party_info($customer_id){
-    $this->load->model('queries');
-    $customer = $this->company_customer($customer_id);
-    if (!$customer || $this->input->method() !== 'post') {
-        show_404();
-    }
-    $who = $this->input->post('who') === 'sponsor' ? 'sponsor' : 'customer';
-    $res = $this->queries->update_party_info($customer, $who, (array) $this->input->post());
-    if ($res === TRUE) {
-        $this->session->set_flashdata('massage', lang($who === 'sponsor' ? 'ui_pd_sp_saved' : 'ui_pd_cu_saved'));
-    } else {
-        $this->session->set_flashdata('error', $res);
-    }
-    return redirect('oficer/search_customerData?customer_id=' . (int) $customer->customer_id);
-}
-
 public function upload_loan_documents($customer_id){
     $customer = $this->company_customer($customer_id);
     if (!$customer || $this->input->method() !== 'post') {
