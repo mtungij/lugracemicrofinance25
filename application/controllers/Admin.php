@@ -6478,13 +6478,16 @@ echo $this->queries->fetch_loan_list($this->input->post('customer_id'));
     $this->load->model('queries');
     $comp_id = $this->session->userdata('comp_id');
     $customery = $this->queries->get_allcustomerData($comp_id);
-    $customer_id = $this->input->post('customer_id');
-    $loan_id = $this->input->post('loan_id');
+    // From the search form (POST) or a link such as ?customer_id=..&loan_id=.. (GET).
+    $customer_id = (int) ($this->input->post('customer_id') ?: $this->input->get('customer_id'));
+    $loan_id = (int) ($this->input->post('loan_id') ?: $this->input->get('loan_id'));
+    // Own company's loan only; the customer is taken from the loan when only loan_id is given.
+    $loan_row = $loan_id ? $this->db->get_where('tbl_loans', array('loan_id' => $loan_id, 'comp_id' => (int) $comp_id))->row() : null;
+    if ($loan_id && !$loan_row) { show_404(); }
+    if ($loan_row) { $customer_id = (int) $loan_row->customer_id; }
     $customer = $this->queries->search_CustomerLoan($customer_id);
+    if ($customer && (int) $customer->comp_id !== (int) $comp_id) { show_404(); }
 
-      //   echo "<pre>";
-      // print_r( $customery);
-      //       exit();
     $this->load->view('admin/search_account',['customer'=>$customer,'customery'=>$customery,'customer_id'=>$customer_id,'loan_id'=>$loan_id]);
     }
 

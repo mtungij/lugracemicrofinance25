@@ -115,15 +115,7 @@ $total_loan_int += $loan_aproveds->loan_int;
                    Action
                     </button>
                     <div class="dropdown-menu" aria-labelledby="btnGroupDrop1">
-                      <?php if ($loan_aproveds->penat_status == 'NO') {
-                                             ?>
-                         <a class="dropdown-item" href="<?php echo base_url("admin/start_penart/$loan_aproveds->loan_id"); ?>" onclick="return confirm('Are You Sure?')"><i class="icon-pencil">Start Penart</i></a>
-                    
-                   <?php }elseif ($loan_aproveds->penat_status == 'YES') {
-                                             ?>
-                <a class="dropdown-item" href="<?php //echo base_url("admin/view_Dataloan/{$loan_pendings->customer_id}/{$loan_pendings->comp_id}") ?>" data-toggle="modal" data-target="#addcontact1<?php echo $loan_aproveds->loan_id; ?>"><i class="icon-pencil">Stop Penart</i></a>
-                  
-                        <?php } ?>
+                      <a class="dropdown-item" href="<?php echo base_url('admin/search_acount_statement?loan_id=' . (int) $loan_aproveds->loan_id); ?>"><i class="icon-eye"></i> View Loan Statement</a>
                     
                   
 
@@ -175,15 +167,7 @@ $total_loan_int += $loan_aproveds->loan_int;
                    Action
                     </button>
                     <div class="dropdown-menu" aria-labelledby="btnGroupDrop1">
-                      <?php if ($loan_aproveds->penat_status == 'NO') {
-                                             ?>
-                         <a class="dropdown-item" href="<?php echo base_url("admin/start_penart/$loan_aproveds->loan_id"); ?>" onclick="return confirm('Are You Sure?')"><i class="icon-pencil">Start Penart</i></a>
-                    
-                   <?php }elseif ($loan_aproveds->penat_status == 'YES') {
-                                             ?>
-                <a class="dropdown-item" href="<?php //echo base_url("admin/view_Dataloan/{$loan_pendings->customer_id}/{$loan_pendings->comp_id}") ?>" data-toggle="modal" data-target="#addcontact1<?php echo $loan_aproveds->loan_id; ?>"><i class="icon-pencil">Stop Penart</i></a>
-                  
-                        <?php } ?>
+                      <a class="dropdown-item" href="<?php echo base_url('admin/search_acount_statement?loan_id=' . (int) $loan_aproveds->loan_id); ?>"><i class="icon-eye"></i> View Loan Statement</a>
                     
                   
 
@@ -245,39 +229,6 @@ $total_loan_int += $loan_aproveds->loan_int;
 
 <?php include('incs/footer.php'); ?>
 
-<?php
-// "Stop Penart" reason modals, one per loan on the page (all branches or one).
-$stop_rows = array();
-if ($blanch_id == 'all') { foreach ($datas as $branch_loans) { foreach ($branch_loans as $r) { $stop_rows[] = $r; } } }
-else { $stop_rows = $data; }
-foreach ($stop_rows as $loan_aproveds): if (@$loan_aproveds->penat_status !== 'YES') { continue; } ?>
-<div class="modal fade" id="addcontact1<?php echo (int) $loan_aproveds->loan_id; ?>" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h6 class="title">Leason To Stop Penart</h6>
-            </div>
-            <?php echo form_open("admin/stop_penart/" . (int) $loan_aproveds->loan_id); ?>
-            <div class="modal-body">
-                <div class="row clearfix">
-                    <div class="col-md-12">
-                        <span>Leason</span>
-                       <textarea placeholder="Enter Leason" class="form-control" rows="3" name="description"></textarea>
-                    </div>
-                    <input type="hidden" value="<?php echo (int) $_SESSION['comp_id']; ?>" name="comp_id">
-                    <input type="hidden" value="<?php echo (int) $loan_aproveds->blanch_id; ?>" name="blanch_id">
-                    <input type="hidden" value="<?php echo (int) $loan_aproveds->loan_id; ?>" name="loan_id">
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="submit" class="btn btn-primary">Submit</button>
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">CLOSE</button>
-            </div>
-            <?php echo form_close(); ?>
-        </div>
-    </div>
-</div>
-<?php endforeach; ?>
 
 
 <div class="modal fade" id="addcontact2" tabindex="-1" role="dialog">
