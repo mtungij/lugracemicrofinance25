@@ -270,6 +270,7 @@ $lang['ui_col_name'] = 'Collateral name';
 $lang['ui_col_name_ph'] = 'Enter the collateral name';
 $lang['ui_col_next'] = 'Continue';
 $lang['ui_col_none'] = 'No collateral registered yet.';
+$lang['ui_col_position'] = 'Position';
 $lang['ui_col_required'] = 'Register at least one collateral before completing the application.';
 $lang['ui_col_save_failed'] = 'Failed to register the collateral.';
 $lang['ui_col_saved'] = 'Collateral registered successfully.';

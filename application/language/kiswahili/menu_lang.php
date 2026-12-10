@@ -268,6 +268,7 @@ $lang['ui_col_name'] = 'Jina La dhamana';
 $lang['ui_col_name_ph'] = 'Jaza Jina la dhamana';
 $lang['ui_col_next'] = 'Endelea';
 $lang['ui_col_none'] = 'Bado hakuna dhamana iliyosajiliwa.';
+$lang['ui_col_position'] = 'Cheo';
 $lang['ui_col_required'] = 'Sajili angalau dhamana moja kabla ya kukamilisha maombi.';
 $lang['ui_col_save_failed'] = 'Imeshindikana kusajili dhamana.';
 $lang['ui_col_saved'] = 'Dhamana imesajiliwa kikamilifu.';

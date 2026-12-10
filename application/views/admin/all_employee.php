@@ -44,6 +44,7 @@
                                         <tr>
                                         <th>S/No.</th>
                                         <th>Name</th>
+                                        <th><?php echo lang('ui_col_position'); ?></th>
                                         <th>Username</th>
                                         <th>Phone number</th>
                                         <th>Branch</th>
@@ -59,6 +60,7 @@
                                               <tr>
                                     <td><?php echo $no++; ?>.</td>
                                     <td><?php echo $employees->empl_name ?></td>
+                                    <td><?php echo html_escape(ucwords(strtolower((string) $employees->position))); ?></td>
                                     <td><?php echo $employees->username ?></td>
                                     <td><?php echo $employees->empl_no; ?></td>
                                     <td><?php echo $employees->blanch_name; ?>
