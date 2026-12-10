@@ -193,11 +193,10 @@
                     <div class="col-md-12 col-12">
                         <span>Select Branch</span>
                        <select type="number" class="form-control" name="blanch_id">
-                           <option value="">Select Branch</option>
+                           <option value="all">All Branches</option>
                            <?php foreach ($blanch as $blanchs): ?>
-                           <option value="<?php echo $blanchs->blanch_id; ?>"><?php echo $blanchs->blanch_name; ?></option>
+                           <option value="<?php echo $blanchs->blanch_id; ?>"<?php echo (isset($blanch_id) && (string) $blanch_id === (string) $blanchs->blanch_id) ? ' selected' : ''; ?>><?php echo $blanchs->blanch_name; ?></option>
                            <?php endforeach; ?>
-                           <option value="all">All</option>
                        </select>
                     </div>
                     <div class="col-md-6 col-6">

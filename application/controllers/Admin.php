@@ -3263,6 +3263,14 @@ public function disburse($loan_id){
 		$loan_status = $this->input->post('loan_status');
 		$duration = $this->input->post('duration');
 		$duration = in_array($duration, array('daily', 'weekly', 'monthly'), true) ? $duration : '';
+		// No branch picked, or not one of this company's: show all branches.
+		if ($blanch_id !== 'all' && !$this->db->where(array('blanch_id' => (int) $blanch_id, 'comp_id' => (int) $comp_id))->count_all_results('tbl_blanch')) {
+			$blanch_id = 'all';
+		}
+		$is_date = function ($d) { return (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $d); };
+		if (!$is_date($from)) { $from = date('Y-m-d'); }
+		if (!$is_date($to)) { $to = date('Y-m-d'); }
+		if (!$loan_status) { $loan_status = 'withdrawal'; }
 
     $data = [];
     $datas = [];

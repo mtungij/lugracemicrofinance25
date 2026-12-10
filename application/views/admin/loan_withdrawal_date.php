@@ -31,7 +31,7 @@
                             
                             <h2>
     Loan Withdrawal /
-    <?php echo ($blanch_id == 'all') ? 'All BRANCHES' : $blanch_data->blanch_name; ?> /
+    <?php echo ($blanch_id == 'all' || empty($blanch_data)) ? 'All BRANCHES' : html_escape($blanch_data->blanch_name); ?> /
     <?php if (!empty($duration)): ?><?php echo ucfirst($duration); ?> / <?php endif; ?>
     From: <?php echo $from; ?> - To: <?php echo $to; ?>
 </h2>
@@ -258,11 +258,10 @@ $total_loan_int += $loan_aproveds->loan_int;
                     <div class="col-md-12 col-12">
                         <span>Select Branch</span>
                        <select type="number" class="form-control" name="blanch_id">
-                           <option value="">Select Branch</option>
+                           <option value="all">All Branches</option>
                            <?php foreach ($blanch as $blanchs): ?>
-                           <option value="<?php echo $blanchs->blanch_id; ?>"><?php echo $blanchs->blanch_name; ?></option>
+                           <option value="<?php echo $blanchs->blanch_id; ?>"<?php echo (isset($blanch_id) && (string) $blanch_id === (string) $blanchs->blanch_id) ? ' selected' : ''; ?>><?php echo $blanchs->blanch_name; ?></option>
                            <?php endforeach; ?>
-                           <option value="all">All</option>
                        </select>
                     </div>
                     <div class="col-md-6 col-6">
