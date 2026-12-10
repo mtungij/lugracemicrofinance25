@@ -301,3 +301,20 @@ END$$
 DELIMITER ;
 CALL mig_old_link_perms();
 DROP PROCEDURE IF EXISTS mig_old_link_perms;
+
+
+-- 12. Penalty settings (admin/penart_setting). Defaults = how the system already
+--     worked: one penalty for the whole company, charged even when the customer
+--     paid part of the instalment, payments not forced to clear penalties first,
+--     payment SMS without the penalty line. ----------------------------------------
+ALTER TABLE tbl_penat
+    ADD COLUMN IF NOT EXISTS penalty_mode   VARCHAR(10) NOT NULL DEFAULT 'general' COMMENT 'general | product',
+    ADD COLUMN IF NOT EXISTS charge_partial TINYINT(1)  NOT NULL DEFAULT 1 COMMENT 'charge when less than the instalment was paid',
+    ADD COLUMN IF NOT EXISTS penalty_first  TINYINT(1)  NOT NULL DEFAULT 0 COMMENT 'owed penalty must be paid before a repayment',
+    ADD COLUMN IF NOT EXISTS sms_penalty    TINYINT(1)  NOT NULL DEFAULT 0 COMMENT 'payment SMS mentions the penalty owed';
+
+-- Penalty of each loan product (used when penalty_mode = 'product'; NULL = the
+-- company's general penalty).
+ALTER TABLE tbl_loan_category
+    ADD COLUMN IF NOT EXISTS penalty_type  VARCHAR(20)   NULL COMMENT 'PERCENTAGE VALUE | MONEY VALUE',
+    ADD COLUMN IF NOT EXISTS penalty_value DECIMAL(14,2) NULL;

@@ -310,6 +310,17 @@ class Welcome extends CI_Controller {
       	   $money_value = $penart_value;
       	   $restoration_loan = $loan_data->restration;
       	   $lejesho = $restoration_loan;
+      	   // Penalty settings (admin/penart_setting, migration step 12).
+      	   // Per loan product: that product's penalty, else the general one.
+      	   if (@$loan_data->penalty_mode === 'product' && @$loan_data->penalty_type !== null && @$loan_data->penalty_type !== '') {
+      	       $action = $loan_data->penalty_type;
+      	       $money_value = (float) $loan_data->penalty_value;
+      	   }
+      	   // Customer paid part of the instalment: no penalty that day when the company says so
+      	   // (the unpaid part still becomes arrears as before).
+      	   if (isset($loan_data->charge_partial) && !(int) $loan_data->charge_partial && $old_balance_data > 0 && $old_balance_data < $loanreturn) {
+      	       $penart_status = 'NO';
+      	   }
            
       	   //asilimia lejesho
       	   $percent_calc = $money_value / 100 * $lejesho;

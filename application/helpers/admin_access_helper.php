@@ -47,6 +47,7 @@ if (!function_exists('admin_perm_for_method')) {
             'create_withdrow_balance' => 'teller', // paying out money to a customer (deposit/withdraw page)
             'backdated' => 'report', 'print_backdate_cash' => 'report',
             'customer_loan_schedule_pdf' => 'loan',
+            'save_penalty_settings' => 'setting',
         );
         if (isset($exact[$m])) { return $exact[$m]; }
         $rules = array(

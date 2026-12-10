@@ -8920,4 +8920,64 @@ public function get_total_zidi_today($comp_id) {
 		$file = 'ratiba_' . preg_replace('/[^A-Za-z0-9]/', '', (string) $data['loan']->loan_code) . '.pdf';
 		$mpdf->Output($file, 'D');
 	}
+
+	// Penalty settings of a company (tbl_penat + the columns of migration step 12).
+	// Missing row / columns give the defaults, i.e. how the system always worked.
+	public function penalty_settings($comp_id)
+	{
+		$row = $this->db->get_where('tbl_penat', array('comp_id' => (int) $comp_id))->row();
+		return (object) array(
+			'penalt_id'      => $row ? (int) $row->penalt_id : 0,
+			'action_penart'  => $row ? (string) $row->action_penart : '',
+			'penart'         => $row ? (string) $row->penart : '',
+			'penalty_mode'   => ($row && isset($row->penalty_mode) && $row->penalty_mode === 'product') ? 'product' : 'general',
+			'charge_partial' => ($row && isset($row->charge_partial)) ? (int) $row->charge_partial : 1,
+			'penalty_first'  => ($row && isset($row->penalty_first)) ? (int) $row->penalty_first : 0,
+			'sms_penalty'    => ($row && isset($row->sms_penalty)) ? (int) $row->sms_penalty : 0,
+		);
+	}
+
+	// Save some penalty settings of a company; creates its tbl_penat row if missing.
+	public function save_penalty_settings($comp_id, array $data)
+	{
+		$row = $this->db->get_where('tbl_penat', array('comp_id' => (int) $comp_id))->row();
+		if ($row) {
+			return $this->db->where('penalt_id', $row->penalt_id)->update('tbl_penat', $data);
+		}
+		$data['comp_id'] = (int) $comp_id;
+		return $this->db->insert('tbl_penat', $data);
+	}
+
+	// Penalty still owed on a loan (charged - paid), never below 0.
+	public function penalty_owed($loan_id)
+	{
+		$charged = $this->get_total_penart_loan((int) $loan_id);
+		$paid = $this->get_total_paypenart((int) $loan_id);
+		return max(0, (float) @$charged->total_penart - (float) @$paid->total_penart_paid);
+	}
+
+	// True when the company makes customers clear penalties before a repayment
+	// and this loan still owes some.
+	public function penalty_blocks_deposit($loan_id)
+	{
+		$loan = $this->db->select('comp_id')->get_where('tbl_loans', array('loan_id' => (int) $loan_id))->row();
+		if (!$loan || !$this->penalty_settings($loan->comp_id)->penalty_first) {
+			return false;
+		}
+		return $this->penalty_owed($loan_id) > 0;
+	}
+
+	// Payment SMS: adds the penalty owed when the company wants it (and there is one).
+	public function penalty_sms_text($loan_id, $message)
+	{
+		$loan = $this->db->select('comp_id')->get_where('tbl_loans', array('loan_id' => (int) $loan_id))->row();
+		if (!$loan || !$this->penalty_settings($loan->comp_id)->sms_penalty) {
+			return $message;
+		}
+		$owed = $this->penalty_owed($loan_id);
+		if ($owed <= 0) {
+			return $message;
+		}
+		return rtrim($message) . ' Faini unayodaiwa ni TZS ' . number_format($owed) . '.';
+	}
 }

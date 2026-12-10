@@ -3274,6 +3274,14 @@ $this->db->query("INSERT INTO tbl_outstand (`comp_id`,`loan_id`,`blanch_id`,`loa
 
 
  public function deposit_loan($customer_id){
+    // Penalty settings: penalty must be paid before a repayment (admin/penart_setting).
+    $this->load->model('queries');
+    $pf_loan = (int) $this->input->post('loan_id');
+    if ($pf_loan && $this->input->method() === 'post' && $this->queries->penalty_blocks_deposit($pf_loan)) {
+        $this->session->set_flashdata('error', sprintf(lang('ui_pn_pay_first_msg'), number_format($this->queries->penalty_owed($pf_loan))));
+        return redirect('oficer/data_with_depost/'.(int) $customer_id);
+    }
+
     $this->form_validation->set_rules('customer_id','Customer','required');
     $this->form_validation->set_rules('comp_id','Company','required');
     $this->form_validation->set_rules('blanch_id','blanch','required');
@@ -3565,7 +3573,7 @@ $days_remain = $this->queries->get_loan_active_customer($customer_id);
             // print_r($phone);
             //      exit();
           if ($company_data->sms_status == 'YES'){
-             $this->sendsms($phone,$massage);
+             $this->sendsms($phone,$this->queries->penalty_sms_text($loan_id,$massage));
              //echo "kitu kipo";
           }elseif($company_data->sms_status == 'NO'){
              //echo "Hakuna kitu hapa";
@@ -3694,7 +3702,7 @@ $massage = 'Ndugu ' . $full_name . ' ' . $middle_name . ' ' . $last_name . ', um
             // print_r($phone);
             //      exit();
           if ($company_data->sms_status == 'YES'){
-             $this->sendsms($phone,$massage);
+             $this->sendsms($phone,$this->queries->penalty_sms_text($loan_id,$massage));
              //echo "kitu kipo";
           }elseif($company_data->sms_status == 'NO'){
              //echo "Hakuna kitu hapa";
@@ -3839,7 +3847,7 @@ $massage = 'Ndugu ' . $full_name . ' ' . $middle_name . ' ' . $last_name . ', um
 
 
           if ($company_data->sms_status == 'YES'){
-             $this->sendsms($phone,$massage);
+             $this->sendsms($phone,$this->queries->penalty_sms_text($loan_id,$massage));
              //echo "kitu kipo";
           }elseif($company_data->sms_status == 'NO'){
              //echo "Hakuna kitu hapa";
@@ -5786,6 +5794,14 @@ echo $this->queries->fetch_loan_active($this->input->post('customer_id'));
 
 
 public function deposit_loan_saving(){
+    // Penalty settings: penalty must be paid before a repayment (admin/penart_setting).
+    $this->load->model('queries');
+    $pf_loan = (int) $this->input->post('loan_id');
+    if ($pf_loan && $this->input->method() === 'post' && $this->queries->penalty_blocks_deposit($pf_loan)) {
+        $this->session->set_flashdata('error', sprintf(lang('ui_pn_pay_first_msg'), number_format($this->queries->penalty_owed($pf_loan))));
+        return redirect('oficer/data_with_depost/'.(int) $this->input->post('customer_id'));
+    }
+
     $this->form_validation->set_rules('customer_id','Customer','required');
     $this->form_validation->set_rules('comp_id','Company','required');
     $this->form_validation->set_rules('blanch_id','blanch','required');
@@ -6032,7 +6048,7 @@ public function deposit_loan_saving(){
             // print_r($phone);
             //      exit();
           if ($company_data->sms_status == 'YES'){
-             $this->sendsms($phone,$massage);
+             $this->sendsms($phone,$this->queries->penalty_sms_text($loan_id,$massage));
              //echo "kitu kipo";
           }elseif($company_data->sms_status == 'NO'){
              //echo "Hakuna kitu hapa";
@@ -6115,7 +6131,7 @@ public function deposit_loan_saving(){
             // print_r($phone);
             //      exit();
           if ($company_data->sms_status == 'YES'){
-             $this->sendsms($phone,$massage);
+             $this->sendsms($phone,$this->queries->penalty_sms_text($loan_id,$massage));
              //echo "kitu kipo";
           }elseif($company_data->sms_status == 'NO'){
              //echo "Hakuna kitu hapa";
@@ -6250,7 +6266,7 @@ $days_remain = $this->queries->get_loan_active_customer($customer_id);
    
 
           if ($company_data->sms_status == 'YES'){
-             $this->sendsms($phone,$massage);
+             $this->sendsms($phone,$this->queries->penalty_sms_text($loan_id,$massage));
              //echo "kitu kipo";
           }elseif($company_data->sms_status == 'NO'){
              //echo "Hakuna kitu hapa";

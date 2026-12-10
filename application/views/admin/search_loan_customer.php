@@ -88,8 +88,8 @@ include APPPATH . 'views/oficer/incs/payment_dashboard.php';
                         <div class="pull-right">
                             <?php if (@$customer_loan->loan_status == 'withdrawal' || @$customer_loan->loan_status == 'out') {
                                 ?>
-                                <a href="" class="btn btn-primary" data-toggle="modal" data-target="#addcontact1"><i
-                                        class="icon-pencil">Deposit</i></a>
+                                <?php if (@$customer_loan && $this->queries->penalty_blocks_deposit($customer_loan->loan_id)): ?><a href="<?php echo base_url('admin/income_dashboard'); ?>" class="btn btn-warning" title="<?php echo html_escape(sprintf(lang('ui_pn_pay_first_msg'), number_format($this->queries->penalty_owed($customer_loan->loan_id)))); ?>"><?php echo lang('ui_pn_pay_first'); ?> &middot; TZS <?php echo number_format($this->queries->penalty_owed($customer_loan->loan_id)); ?></a><?php else: ?><a href="" class="btn btn-primary" data-toggle="modal" data-target="#addcontact1"><i
+                                        class="icon-pencil">Deposit</i></a><?php endif; ?>
                             <?php } elseif (@$customer_loan->loan_status == 'disbarsed') {
                                 ?>
                                 <a href="" class="btn btn-success" data-toggle="modal" data-target="#addcontact2"><i

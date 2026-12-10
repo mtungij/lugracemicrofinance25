@@ -4022,6 +4022,14 @@ $this->db->query("INSERT INTO tbl_outstand (`comp_id`,`loan_id`,`blanch_id`,`loa
 
 
     public function deposit_loan($customer_id){
+    // Penalty settings: penalty must be paid before a repayment (admin/penart_setting).
+    $this->load->model('queries');
+    $pf_loan = (int) $this->input->post('loan_id');
+    if ($pf_loan && $this->input->method() === 'post' && $this->queries->penalty_blocks_deposit($pf_loan)) {
+        $this->session->set_flashdata('error', sprintf(lang('ui_pn_pay_first_msg'), number_format($this->queries->penalty_owed($pf_loan))));
+        return redirect('admin/data_with_depost/'.(int) $customer_id);
+    }
+
     $this->form_validation->set_rules('customer_id','Customer','required');
 	$this->form_validation->set_rules('comp_id','Company','required');
 	$this->form_validation->set_rules('blanch_id','blanch','required');
@@ -4376,7 +4384,7 @@ $days_remain = $this->queries->get_loan_active_customer($customer_id);
             //      exit();
           if ($company_data->sms_status == 'YES'){
           	 
-             $this->sendsms($phone,$massage);
+             $this->sendsms($phone,$this->queries->penalty_sms_text($loan_id,$massage));
              //echo "kitu kipo";
           }elseif($company_data->sms_status == 'NO'){
           	 //echo "Hakuna kitu hapa";
@@ -4512,7 +4520,7 @@ $days_remain = $this->queries->get_loan_active_customer($customer_id);
             //      exit();
           if ($company_data->sms_status == 'YES'){
           	 
-             $this->sendsms($phone,$massage);
+             $this->sendsms($phone,$this->queries->penalty_sms_text($loan_id,$massage));
              //echo "kitu kipo";
           }elseif($company_data->sms_status == 'NO'){
           	 //echo "Hakuna kitu hapa";
@@ -4673,7 +4681,7 @@ $massage = 'Ndugu ' . $full_name . ' ' . $middle_name . ' ' . $last_name . ', um
              //        exit();
           if ($company_data->sms_status == 'YES'){
            
-             $this->sendsms($phone,$massage);
+             $this->sendsms($phone,$this->queries->penalty_sms_text($loan_id,$massage));
              //echo "kitu kipo";
           }elseif($company_data->sms_status == 'NO'){
           	 //echo "Hakuna kitu hapa";
@@ -5173,6 +5181,17 @@ $sqldata="UPDATE `tbl_depost` SET `depost`= '$remain_oldDepost',`sche_principal`
       	   $money_value = $penart_value;
       	   $restoration_loan = $loan_data->restration;
       	   $lejesho = $restoration_loan;
+      	   // Penalty settings (admin/penart_setting, migration step 12).
+      	   // Per loan product: that product's penalty, else the general one.
+      	   if (@$loan_data->penalty_mode === 'product' && @$loan_data->penalty_type !== null && @$loan_data->penalty_type !== '') {
+      	       $action = $loan_data->penalty_type;
+      	       $money_value = (float) $loan_data->penalty_value;
+      	   }
+      	   // Customer paid part of the instalment: no penalty that day when the company says so
+      	   // (the unpaid part still becomes arrears as before).
+      	   if (isset($loan_data->charge_partial) && !(int) $loan_data->charge_partial && $old_balance_data > 0 && $old_balance_data < $loanreturn) {
+      	       $penart_status = 'NO';
+      	   }
  
       	   //asilimia lejesho
       	   $percent_calc = $money_value / 100 * $lejesho;
@@ -7912,14 +7931,80 @@ return true;
 
 
    
+   // Penalty settings: general / per loan product, type, amount, partial payments,
+   // penalty first, penalty in the payment SMS. Defaults = how the system worked before.
    public function penart_setting(){
 		$this->load->model('queries');
-		$comp_id = $this->session->userdata('comp_id');
-		$penart = $this->queries->get_penarty($comp_id);
-		  //     echo "<pre>";
-		  // print_r($penart);
-		  //       exit();
-		$this->load->view('admin/penart_setting',['penart'=>$penart]);
+		$comp_id = (int) $this->session->userdata('comp_id');
+		$this->load->view('admin/penart_setting', array(
+			'pn' => $this->queries->penalty_settings($comp_id),
+			'products' => $this->db->order_by('loan_name', 'ASC')->get_where('tbl_loan_category', array('comp_id' => $comp_id))->result(),
+		));
+	}
+
+	// One section of the penalty settings page at a time. POST.
+	public function save_penalty_settings($section = ''){
+		if ($this->input->method() !== 'post') { return redirect('admin/penart_setting'); }
+		$this->load->model('queries');
+		$comp_id = (int) $this->session->userdata('comp_id');
+		$pn = $this->queries->penalty_settings($comp_id);
+		$back = 'admin/penart_setting#pn-' . preg_replace('/[^a-z]/', '', (string) $section);
+		$types = array('PERCENTAGE VALUE', 'MONEY VALUE');
+		$yes_no = function ($v) { return $v === '1' ? 1 : 0; };
+		$amount_ok = function ($type, $v) {
+			return is_numeric($v) && $v >= 0 && !($type === 'PERCENTAGE VALUE' && $v > 100);
+		};
+		$data = array();
+		switch ($section) {
+			case 'mode':
+				$data['penalty_mode'] = $this->input->post('penalty_mode') === 'product' ? 'product' : 'general';
+				break;
+			case 'type':
+				$t = (string) $this->input->post('action_penart');
+				if (!in_array($t, $types, true)) { return redirect($back); }
+				$data['action_penart'] = $t;
+				break;
+			case 'amount':
+				$v = trim((string) $this->input->post('penart'));
+				if (!$amount_ok($pn->action_penart, $v)) {
+					$this->session->set_flashdata('error', lang('ui_pn_bad_amount'));
+					return redirect($back);
+				}
+				$data['penart'] = $v + 0;
+				break;
+			case 'partial':
+				$data['charge_partial'] = $yes_no($this->input->post('charge_partial'));
+				break;
+			case 'first':
+				$data['penalty_first'] = $yes_no($this->input->post('penalty_first'));
+				break;
+			case 'sms':
+				$data['sms_penalty'] = $yes_no($this->input->post('sms_penalty'));
+				break;
+			case 'products':
+				$rows = (array) $this->input->post('product');
+				$ids = array_map('intval', array_keys($rows));
+				$own = $ids ? array_map('intval', array_column($this->db->select('category_id')->where('comp_id', $comp_id)->where_in('category_id', $ids)->get('tbl_loan_category')->result_array(), 'category_id')) : array();
+				foreach ($rows as $id => $r) {
+					if (!in_array((int) $id, $own, true)) { continue; } // another company's product
+					$t = isset($r['type']) && in_array($r['type'], $types, true) ? $r['type'] : null;
+					$v = isset($r['value']) ? trim((string) $r['value']) : '';
+					if ($v === '' || !$t) {
+						$t = null; $v = null; // empty = use the general penalty
+					} elseif (!$amount_ok($t, $v)) {
+						$this->session->set_flashdata('error', lang('ui_pn_bad_amount'));
+						return redirect($back);
+					}
+					$this->db->where('category_id', (int) $id)->update('tbl_loan_category', array('penalty_type' => $t, 'penalty_value' => $v));
+				}
+				$this->session->set_flashdata('massage', lang('ui_pn_saved'));
+				return redirect($back);
+			default:
+				return redirect('admin/penart_setting');
+		}
+		$this->queries->save_penalty_settings($comp_id, $data);
+		$this->session->set_flashdata('massage', lang('ui_pn_saved'));
+		return redirect($back);
 	}
 
 	public function create_penarty(){
