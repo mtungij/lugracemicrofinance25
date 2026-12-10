@@ -67,6 +67,8 @@ $pd_schedule_url = $pd_ctrl === 'admin' ? 'admin/customer_loan_schedule/' : 'ofi
 html[data-theme="dark"] .pd-loan th { background: rgba(16,185,129,.18); color: #6ee7b7; }
 .pd-loan td { padding: 8px 10px; border-bottom: 1px solid var(--text, #111827); font-size: .85rem; color: var(--text, #111827); }
 .pd-empty { color: var(--muted, #6b7280); font-size: .85rem; }
+.pd-edit { display: block; width: 100%; margin: 10px 0 4px; font-weight: 700; border-radius: 10px; }
+.pd-modal .modal-body label { font-weight: 600; font-size: .8rem; margin-bottom: 2px; }
 </style>
 
 <div class="col-12"><div class="pd-banner"><?php echo lang('ui_pd_title'); ?></div></div>
@@ -79,6 +81,7 @@ html[data-theme="dark"] .pd-loan th { background: rgba(16,185,129,.18); color: #
             <p class="pd-name"><?php echo html_escape($pd_name); ?></p>
             <?php if ($pd_nick !== ''): ?><div class="pd-nick">(<?php echo html_escape($pd_nick); ?>)</div><?php endif; ?>
             <div class="pd-phone"><?php echo html_escape($customer->phone_no); ?></div>
+            <button type="button" class="btn btn-info pd-edit" data-toggle="modal" data-target="#pdEditCustomer">&#128100; <?php echo lang('ui_pd_edit_phone'); ?></button>
             <?php if ($customer_loan): ?>
             <div class="pd-links">
                 <?php if (in_array($customer_loan->loan_status, array('withdrawal', 'out', 'done'), true)): ?>
@@ -162,6 +165,7 @@ html[data-theme="dark"] .pd-loan th { background: rgba(16,185,129,.18); color: #
             <div><b><?php echo lang('ui_pd_relation'); ?></b><span><?php echo html_escape($guarantor->sp_relation); ?></span></div>
             <div><b><?php echo lang('ui_pd_business'); ?></b><span><?php echo html_escape($guarantor->sp_bussines_area); ?></span></div>
         </div>
+        <button type="button" class="btn btn-info pd-edit" data-toggle="modal" data-target="#pdEditSponsor">&#129309; <?php echo lang('ui_pd_edit_sp_btn'); ?></button>
         <div class="pd-docs">
             <h6>&#128206; <?php echo lang('ui_pd_sponsor_docs'); ?>:</h6>
             <?php echo form_open_multipart($pd_ctrl . '/upload_loan_documents/' . (int) $customer->customer_id); ?>
@@ -178,5 +182,59 @@ html[data-theme="dark"] .pd-loan th { background: rgba(16,185,129,.18); color: #
         <?php endif; ?>
     </div>
 </div>
+<?php
+// Edit modals (borrower / guarantor). Saved by {ctrl}/update_party_info.
+$pd_field = function ($name, $label, $value, $extra = '') {
+    return '<div class="col-sm-6 mb-2"><label>' . $label . '</label><input type="text" class="form-control" name="' . $name . '" value="'
+        . html_escape((string) $value) . '" ' . $extra . '></div>';
+};
+?>
+<div class="modal fade pd-modal" id="pdEditCustomer" tabindex="-1" role="dialog">
+  <div class="modal-dialog" role="document"><div class="modal-content">
+    <?php echo form_open($pd_ctrl . '/update_party_info/' . (int) $customer->customer_id); ?>
+    <input type="hidden" name="who" value="customer">
+    <div class="modal-header"><h5 class="modal-title"><?php echo lang('ui_pd_edit_customer'); ?></h5>
+      <button type="button" class="close" data-dismiss="modal">&times;</button></div>
+    <div class="modal-body"><div class="row">
+      <?php echo $pd_field('f_name', lang('ui_pd_first'), $customer->f_name, 'required maxlength="100"');
+            echo $pd_field('m_name', lang('ui_pd_middle'), $customer->m_name, 'maxlength="100"');
+            echo $pd_field('l_name', lang('ui_pd_last'), $customer->l_name, 'required maxlength="100"');
+            echo $pd_field('nick', lang('ui_pd_nick'), $pd_nick, 'maxlength="100"'); ?>
+      <div class="col-sm-12 mb-2"><label><?php echo lang('ui_pd_phone'); ?></label>
+        <input <?php echo tz_phone_attrs(); ?> class="form-control" name="phone" value="<?php echo html_escape($customer->phone_no); ?>" required></div>
+    </div></div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" data-dismiss="modal"><?php echo lang('ui_pd_cancel'); ?></button>
+      <button type="submit" class="btn btn-primary"><?php echo lang('ui_pd_save'); ?></button>
+    </div>
+    <?php echo form_close(); ?>
+  </div></div>
+</div>
+<?php if ($guarantor): ?>
+<div class="modal fade pd-modal" id="pdEditSponsor" tabindex="-1" role="dialog">
+  <div class="modal-dialog" role="document"><div class="modal-content">
+    <?php echo form_open($pd_ctrl . '/update_party_info/' . (int) $customer->customer_id); ?>
+    <input type="hidden" name="who" value="sponsor">
+    <div class="modal-header"><h5 class="modal-title"><?php echo lang('ui_pd_edit_sponsor'); ?></h5>
+      <button type="button" class="close" data-dismiss="modal">&times;</button></div>
+    <div class="modal-body"><div class="row">
+      <?php echo $pd_field('f_name', lang('ui_pd_first'), $guarantor->sp_name, 'required maxlength="100"');
+            echo $pd_field('m_name', lang('ui_pd_middle'), $guarantor->sp_mname, 'maxlength="100"');
+            echo $pd_field('l_name', lang('ui_pd_last'), $guarantor->sp_lname, 'required maxlength="100"');
+            echo $pd_field('nick', lang('ui_pd_nick'), @$guarantor->sp_nickname, 'maxlength="100"'); ?>
+      <div class="col-sm-6 mb-2"><label><?php echo lang('ui_pd_phone'); ?></label>
+        <input <?php echo tz_phone_attrs(); ?> class="form-control" name="phone" value="<?php echo html_escape($guarantor->sp_phone_no); ?>" required></div>
+      <?php echo $pd_field('relation', lang('ui_pd_relation'), $guarantor->sp_relation, 'maxlength="100"'); ?>
+      <div class="col-sm-12 mb-2"><label><?php echo lang('ui_pd_business'); ?></label>
+        <input type="text" class="form-control" name="business" value="<?php echo html_escape($guarantor->sp_bussines_area); ?>" maxlength="255"></div>
+    </div></div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" data-dismiss="modal"><?php echo lang('ui_pd_cancel'); ?></button>
+      <button type="submit" class="btn btn-primary"><?php echo lang('ui_pd_save'); ?></button>
+    </div>
+    <?php echo form_close(); ?>
+  </div></div>
+</div>
+<?php endif; ?>
 <?php endif; ?>
 

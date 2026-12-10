@@ -8849,6 +8849,40 @@ public function get_total_zidi_today($comp_id) {
 	// Documents uploaded from the customer payment page (officer and admin):
 	// $who = 'customer' (ID letter + ID card) or 'sponsor' (the guarantor's).
 	// Sets the flash message.
+	// Quick edit from the repayment dashboard: borrower (names, nickname, phone) or
+	// the latest guarantor (names, nickname, phone, relationship, business).
+	// Returns TRUE, or an error message.
+	public function update_party_info($customer, $who, array $in)
+	{
+		$t = function ($k, $max = 100) use ($in) { return mb_substr(trim(strip_tags((string) (isset($in[$k]) ? $in[$k] : ''))), 0, $max); };
+		$phone = tz_phone_normalize($t('phone', 20));
+		if ($phone === FALSE) { return lang('ui_phone_invalid'); }
+		if ($t('f_name') === '' || $t('l_name') === '') { return lang('ui_pd_name_required'); }
+
+		if ($who === 'sponsor') {
+			$sp = $this->db->order_by('sp_id', 'DESC')->get_where('tbl_sponser', array('customer_id' => $customer->customer_id))->row();
+			if (!$sp) { return lang('ui_pd_no_guarantor'); }
+			$data = array('sp_name' => $t('f_name'), 'sp_mname' => $t('m_name'), 'sp_lname' => $t('l_name'),
+				'sp_phone_no' => $phone, 'sp_relation' => $t('relation'), 'sp_bussines_area' => $t('business', 255));
+			if ($this->db->field_exists('sp_nickname', 'tbl_sponser')) { $data['sp_nickname'] = $t('nick'); }
+			return $this->db->where('sp_id', $sp->sp_id)->update('tbl_sponser', $data) ? TRUE : 'Failed';
+		}
+
+		$this->db->trans_start();
+		$this->db->where('customer_id', $customer->customer_id)->update('tbl_customer', array(
+			'f_name' => $t('f_name'), 'm_name' => $t('m_name'), 'l_name' => $t('l_name'), 'phone_no' => $phone));
+		if ($this->db->field_exists('nick_name', 'tbl_sub_customer')) {
+			$where = array('customer_id' => $customer->customer_id);
+			if ($this->db->get_where('tbl_sub_customer', $where)->row()) {
+				$this->db->where($where)->update('tbl_sub_customer', array('nick_name' => $t('nick')));
+			} elseif ($t('nick') !== '') {
+				$this->db->insert('tbl_sub_customer', $where + array('nick_name' => $t('nick')));
+			}
+		}
+		$this->db->trans_complete();
+		return $this->db->trans_status() ? TRUE : 'Failed';
+	}
+
 	public function save_loan_documents($customer, $who)
 	{
 		$CI =& get_instance();

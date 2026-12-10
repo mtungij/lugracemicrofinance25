@@ -3654,6 +3654,23 @@ private function admin_loan_schedule_data($loan_id){
 }
 
 // Customer / guarantor PDFs uploaded from the customer payment page. POST.
+// Repayment dashboard: edit the borrower's or guarantor's details in a modal.
+public function update_party_info($customer_id){
+    $this->load->model('queries');
+    $customer = $this->db->get_where('tbl_customer', array('customer_id' => (int) $customer_id, 'comp_id' => (int) $this->session->userdata('comp_id')))->row();
+    if (!$customer || $this->input->method() !== 'post') {
+        show_404();
+    }
+    $who = $this->input->post('who') === 'sponsor' ? 'sponsor' : 'customer';
+    $res = $this->queries->update_party_info($customer, $who, (array) $this->input->post());
+    if ($res === TRUE) {
+        $this->session->set_flashdata('massage', lang($who === 'sponsor' ? 'ui_pd_sp_saved' : 'ui_pd_cu_saved'));
+    } else {
+        $this->session->set_flashdata('error', $res);
+    }
+    return redirect('admin/search_customerData?customer_id=' . (int) $customer->customer_id);
+}
+
 public function upload_loan_documents($customer_id){
     $this->load->model('queries');
     $customer = $this->db->get_where('tbl_customer', array('customer_id' => (int) $customer_id, 'comp_id' => (int) $this->session->userdata('comp_id')))->row();
