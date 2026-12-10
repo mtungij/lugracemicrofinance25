@@ -6016,7 +6016,15 @@ public function restore_customer($customer_id)
 
  public function delete_depost_data($pay_id){
  	$this->load->model('queries');
+ 	// Confirmed in the dialog (POST only); own company's deposits only, any date.
+ 	if ($this->input->method() !== 'post') { return redirect('admin/cash_transaction'); }
+ 	$pay_id = (int) $pay_id;
  	$deposit = $this->queries->get_deposit_data_record($pay_id);
+ 	if (!$deposit || (int) $deposit->comp_id !== (int) $this->session->userdata('comp_id')) { show_404(); }
+ 	if ((float) $deposit->depost <= 0) {
+ 		$this->session->set_flashdata('error', lang('ui_cd_dep_done'));
+ 		return redirect($this->agent_back_url());
+ 	}
  	$depost = $deposit->depost;
  	$trans_id = $deposit->trans_id;
  	$blanch_id = $deposit->blanch_id;
@@ -6101,8 +6109,20 @@ public function restore_customer($customer_id)
 
  	// print_r($remain_depost);
  	//      exit();
- 	$this->session->set_flashdata("massage","Adjust successfully");
- 	return redirect("admin/cash_transaction");
+ 	$this->session->set_flashdata("massage", lang('ui_cd_dep_ok'));
+ 	return redirect($this->agent_back_url());
+ }
+
+ // Back to the page the request came from (same site only), else the cash transactions page.
+ private function agent_back_url(){
+ 	$ref = (string) $this->input->server('HTTP_REFERER');
+ 	$base = base_url();
+ 	if ($ref !== '' && strpos($ref, $base) === 0) {
+ 		$path = substr($ref, strlen($base));
+ 		// A filtered page was a POST; show today's list instead of re-posting it.
+ 		if (strpos($path, 'admin/cash_transaction_blanch') !== 0) { return $path; }
+ 	}
+ 	return 'admin/cash_transaction';
  }
 
  public function update_blanch_amount_outstand($comp_id,$blanch_id,$new_out_balance,$trans_id){

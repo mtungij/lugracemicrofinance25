@@ -121,7 +121,7 @@ foreach ($cash as $cashs) {
                                     <td>
                                         <?php if ($cashs->depost == TRUE) {
                                          ?>
-                                        <a href="<?php echo base_url("admin/delete_depost_data/{$cashs->pay_id}"); ?>" class="btn btn-primary btn-sm"  onclick="return confirm('Are you sure?')" title="Adjust"><i class="icon-pencil"></i></a>
+                                        <a href="#" data-confirm-delete="<?php echo base_url('admin/delete_depost_data/' . (int) $cashs->pay_id); ?>" data-title="<?php echo html_escape(lang('ui_cd_dep_title')); ?>" data-text="<?php echo html_escape(sprintf(lang('ui_cd_dep_text'), number_format((float) $cashs->depost), trim($cashs->f_name . ' ' . $cashs->l_name))); ?>" class="btn btn-danger btn-sm"><i class="fa fa-trash"></i> <?php echo lang('ui_cd_delete'); ?></a>
                                     <?php }else{ ?>
                                         <?php } ?>
                                     </td>
@@ -374,6 +374,7 @@ foreach ($cash as $cashs) {
 </div>
 
 <?php include('incs/footer.php'); ?>
+<?php include('incs/confirm_delete_modal.php'); ?>
 
 
  <div class="modal fade" id="addcontact2<?php //echo $employees->empl_id; ?>" tabindex="-1" role="dialog">
