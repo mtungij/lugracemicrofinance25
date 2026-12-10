@@ -6233,6 +6233,27 @@ public function restore_customer($customer_id)
     }
 
 
+// Loan Pending list as PDF / Excel (same columns as the page).
+public function loan_pending_pdf(){
+    list($headers, $rows, $comp_id) = $this->loan_pending_export();
+    pdf_table_download($this->queries->get_companyData($comp_id), 'LOAN PENDING - ' . date('d-m-Y'), $headers, $rows, 'loan_pending_' . date('Y-m-d'));
+}
+
+public function loan_pending_excel(){
+    list($headers, $rows, $comp_id) = $this->loan_pending_export();
+    $this->load->helper('xlsx');
+    $comp = $this->queries->get_companyData($comp_id);
+    xlsx_download('loan_pending_' . date('Y-m-d'), $headers, $rows, strtoupper((string) @$comp->comp_name) . ' - LOAN PENDING ' . date('d-m-Y'));
+}
+
+private function loan_pending_export(){
+    $this->load->model('queries');
+    $comp_id = (int) $this->session->userdata('comp_id');
+    $list = $this->queries->add_loan_progress($this->queries->get_total_loan_pendingComp($comp_id));
+    list($headers, $rows) = $this->queries->pending_export($list, true);
+    return array($headers, $rows, $comp_id);
+}
+
     public function loan_pending_time(){
     $this->load->model('queries');
     $comp_id = $this->session->userdata('comp_id');

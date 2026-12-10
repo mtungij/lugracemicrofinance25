@@ -18,3 +18,37 @@ if (!function_exists('mpdf_config')) {
         return $config;
     }
 }
+
+if (!function_exists('pdf_table_download')) {
+    /**
+     * Download a landscape A4 PDF of a simple table: company header, title,
+     * then the rows (written in chunks so long lists fit in memory). A last
+     * row whose first cell is TOTAL is printed bold.
+     *
+     * @param object $compdata tbl_company row (name, address, logo)
+     * @param string $title    report title
+     * @param array  $headers  column titles
+     * @param array  $rows     list of arrays of plain values (escaped here)
+     * @param string $filename without extension
+     */
+    function pdf_table_download($compdata, $title, array $headers, array $rows, $filename) {
+        @ini_set('memory_limit', '1024M');
+        @set_time_limit(300);
+        $CI =& get_instance();
+        $view = 'admin/table_report_pdf';
+        $mpdf = new \Mpdf\Mpdf(mpdf_config(['mode' => 'utf-8', 'format' => 'A4-L', 'orientation' => 'L']));
+        $mpdf->simpleTables = true;
+        $mpdf->packTableData = true;
+        $mpdf->SetTitle($title);
+        $mpdf->SetFooter('{DATE d-m-Y H:i}||{PAGENO}/{nbpg}');
+        $mpdf->WriteHTML($CI->load->view($view, ['part' => 'css'], true), \Mpdf\HTMLParserMode::HEADER_CSS);
+        $mpdf->WriteHTML($CI->load->view($view, ['part' => 'head', 'compdata' => $compdata, 'title' => $title], true), \Mpdf\HTMLParserMode::HTML_BODY);
+        $chunks = $rows ? array_chunk($rows, 300) : array(array());
+        foreach ($chunks as $chunk) {
+            $mpdf->WriteHTML($CI->load->view($view, ['part' => 'rows', 'headers' => $headers, 'chunk' => $chunk], true), \Mpdf\HTMLParserMode::HTML_BODY);
+        }
+        $filename = preg_replace('/[^A-Za-z0-9_\-]/', '_', $filename);
+        $mpdf->Output($filename . '.pdf', 'D');
+        exit;
+    }
+}

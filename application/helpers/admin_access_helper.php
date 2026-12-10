@@ -46,7 +46,7 @@ if (!function_exists('admin_perm_for_method')) {
             'deduction_branch_company' => 'income', 'blanch_company_transaction' => 'income', 'sub_admin' => 'employee',
             'create_withdrow_balance' => 'teller', // paying out money to a customer (deposit/withdraw page)
             'backdated' => 'report', 'print_backdate_cash' => 'report',
-            'customer_loan_schedule_pdf' => 'loan', 'print_allcustomer' => 'customer', 'excel_allcustomer' => 'customer', 'update_party_info' => 'customer',
+            'customer_loan_schedule_pdf' => 'loan', 'print_allcustomer' => 'customer', 'excel_allcustomer' => 'customer', 'update_party_info' => 'customer', 'loan_pending_excel' => 'report',
             'save_penalty_settings' => 'setting',
         );
         if (isset($exact[$m])) { return $exact[$m]; }

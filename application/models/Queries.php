@@ -5544,6 +5544,41 @@ public function add_loan_progress(array $rows){
 	return $rows;
 }
 
+// Loan Pending export (PDF / Excel): headers and rows of the main list, same
+// columns as the page, plus a TOTAL row. $rows come from add_loan_progress().
+public function pending_export(array $rows, $with_branch){
+	$dur = function ($d) { $d = (int) $d; return $d === 1 ? 'Daily' : ($d === 7 ? 'Weekly' : ($d >= 28 && $d <= 31 ? 'Monthly' : '')); };
+	$headers = array('S/No.');
+	if ($with_branch) { $headers[] = 'Branch'; }
+	$headers = array_merge($headers, array('Customer', 'Phone', 'Loan Applied', lang('ui_pend_paid'), lang('ui_pend_remain'),
+		lang('ui_pend_days'), lang('ui_pd_status'), lang('ui_pend_disbursed'), lang('ui_pd_end'), 'Duration', 'Pending Amount', 'Penalty', 'Date'));
+	$out = array();
+	$t = array('loan' => 0, 'paid' => 0, 'remain' => 0, 'pend' => 0, 'pen' => 0);
+	$no = 1;
+	foreach ($rows as $r) {
+		$pen_total = isset($r->total_penart) ? $r->total_penart : @$r->total_penart_amount;
+		$pen_paid = isset($r->total_pay_penart) ? $r->total_pay_penart : @$r->total_paid_penart;
+		$pen_total = is_object($pen_total) ? (float) current((array) $pen_total) : (float) $pen_total;
+		$pen_paid = is_object($pen_paid) ? (float) current((array) $pen_paid) : (float) $pen_paid;
+		$penalty = max(0, $pen_total - $pen_paid);
+		$days = $r->remain_days === null ? '' : ($r->remain_days < 0 ? sprintf(lang('ui_pd_days_over'), -$r->remain_days) : $r->remain_days);
+		$row = array($no++);
+		if ($with_branch) { $row[] = $r->blanch_name; }
+		$row = array_merge($row, array(trim($r->f_name . ' ' . $r->m_name . ' ' . $r->l_name), $r->phone_no,
+			(float) $r->loan_int, (float) $r->paid_amount, (float) $r->remain_amount, $days,
+			lang($r->loan_state === 'out' ? 'ui_pd_st_out' : 'ui_pd_st_in'), $r->start_date, $r->end_date, $dur($r->day),
+			(float) $r->total_pend, $penalty, $r->date));
+		$out[] = $row;
+		$t['loan'] += $r->loan_int; $t['paid'] += $r->paid_amount; $t['remain'] += $r->remain_amount;
+		$t['pend'] += $r->total_pend; $t['pen'] += $penalty;
+	}
+	$total = array('TOTAL');
+	if ($with_branch) { $total[] = ''; }
+	$out[] = array_merge($total, array('', '', (float) $t['loan'], (float) $t['paid'], (float) $t['remain'], '', '', '', '', '',
+		(float) $t['pend'], (float) $t['pen'], ''));
+	return array($headers, $out);
+}
+
 public function get_total_loan_pending($blanch_id){
 	$data = $this->db->query("SELECT pt.loan_id,pt.total_pend,pt.date,l.loan_int,l.day,c.f_name,c.m_name,c.l_name,c.phone_no,b.blanch_name,b.blanch_id,pt.blanch_id FROM (" . $this->pending_total_rows("pt.blanch_id = " . (int) $blanch_id) . " GROUP BY pt.loan_id) pt JOIN tbl_loans l ON l.loan_id = pt.loan_id JOIN tbl_blanch b ON b.blanch_id = pt.blanch_id JOIN tbl_customer c ON c.customer_id = pt.customer_id ORDER BY pt.date DESC");
 

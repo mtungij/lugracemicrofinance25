@@ -30,6 +30,8 @@
                          <div class="header">
                             <h2><?php echo $this->lang->line("pending_menu"); ?></h2>
                             <div class="pull-right">
+                                <a href="<?php echo base_url('oficer/loan_pending_pdf'); ?>" class="btn btn-danger"><i class="fa fa-file-pdf-o"></i> PDF</a>
+                                <a href="<?php echo base_url('oficer/loan_pending_excel'); ?>" class="btn btn-success"><i class="fa fa-file-excel-o"></i> Excel</a>
                                 <a href="" data-toggle="modal" data-target="#addcontact2" class="btn btn-primary"><i class="icon-calendar"><?php echo $this->lang->line("today_pending_menu"); ?></i></a>
                             </div>    
                          </div>

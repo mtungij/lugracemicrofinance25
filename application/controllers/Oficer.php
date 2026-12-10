@@ -5567,6 +5567,28 @@ public function remove_transaction_mistak_default($id){
 }
 
 
+// Loan Pending list as PDF / Excel (same columns as the page).
+public function loan_pending_pdf(){
+    list($headers, $rows, $comp_id) = $this->loan_pending_export();
+    pdf_table_download($this->queries->get_companyData($comp_id), 'LOAN PENDING - ' . date('d-m-Y'), $headers, $rows, 'loan_pending_' . date('Y-m-d'));
+}
+
+public function loan_pending_excel(){
+    list($headers, $rows, $comp_id) = $this->loan_pending_export();
+    $this->load->helper('xlsx');
+    $comp = $this->queries->get_companyData($comp_id);
+    xlsx_download('loan_pending_' . date('Y-m-d'), $headers, $rows, strtoupper((string) @$comp->comp_name) . ' - LOAN PENDING ' . date('d-m-Y'));
+}
+
+private function loan_pending_export(){
+    $this->load->model('queries');
+    $blanch_id = $this->session->userdata('blanch_id');
+    $comp_id = (int) $this->queries->get_manager_data($this->session->userdata('empl_id'))->comp_id;
+    $list = $this->queries->add_loan_progress($this->queries->get_total_loan_pending($blanch_id));
+    list($headers, $rows) = $this->queries->pending_export($list, false);
+    return array($headers, $rows, $comp_id);
+}
+
 public function loan_pending_time(){
     $this->load->model('queries');
     $blanch_id = $this->session->userdata('blanch_id');
