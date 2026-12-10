@@ -5512,7 +5512,7 @@ private function pending_total_rows($where){
 
 // Pending lists: for each row (needs loan_id and loan_int) add paid_amount,
 // remain_amount, remain_days (days to the contract end; negative = overdue,
-// null when no end date), start_date (disbursed) and loan_state ('in' | 'out').
+// null when no end date), start_date (disbursed), end_date and loan_state ('in' | 'out').
 // One query per list, not per row.
 public function add_loan_progress(array $rows){
 	$ids = array();
@@ -5538,6 +5538,7 @@ public function add_loan_progress(array $rows){
 		$r->remain_amount = max(0, (float) @$r->loan_int - $r->paid_amount);
 		$r->remain_days = !empty($end[$id]) ? (int) floor((strtotime(substr($end[$id], 0, 10)) - $today) / 86400) : null;
 		$r->start_date = !empty($start[$id]) ? substr($start[$id], 0, 10) : '';
+		$r->end_date = !empty($end[$id]) ? substr($end[$id], 0, 10) : '';
 		$r->loan_state = (isset($status[$id]) && $status[$id] === 'out') || ($r->remain_days !== null && $r->remain_days < 0) ? 'out' : 'in';
 	}
 	return $rows;

@@ -52,7 +52,7 @@ $no = 1;
             <th>Customer Name</th>
             <th>Phone Number</th>
             <th>Loan Amount</th>
-            <th><?php echo lang('ui_pend_paid'); ?></th><th><?php echo lang('ui_pend_remain'); ?></th><th><?php echo lang('ui_pend_days'); ?></th><th><?php echo lang('ui_pd_status'); ?></th><th><?php echo lang('ui_pend_disbursed'); ?></th>
+            <th><?php echo lang('ui_pend_paid'); ?></th><th><?php echo lang('ui_pend_remain'); ?></th><th><?php echo lang('ui_pend_days'); ?></th><th><?php echo lang('ui_pd_status'); ?></th><th><?php echo lang('ui_pend_disbursed'); ?></th><th><?php echo lang('ui_pd_end'); ?></th>
             <th>Duration Type</th>
             <th>Pending Amount</th>
             <th>Penalty</th>
@@ -75,7 +75,7 @@ $no = 1;
                 <td><?php echo $new_pendings->f_name . ' ' . $new_pendings->m_name . ' ' . $new_pendings->l_name; ?></td>
                 <td><?php echo $new_pendings->phone_no; ?></td>
                 <td><?php echo number_format($new_pendings->loan_int); ?></td>
-                <td><?php echo number_format($new_pendings->paid_amount); ?></td><td><?php echo number_format($new_pendings->remain_amount); ?></td><td><?php echo $new_pendings->remain_days === null ? '&mdash;' : ($new_pendings->remain_days < 0 ? '<span class="text-danger">' . sprintf(lang('ui_pd_days_over'), -$new_pendings->remain_days) . '</span>' : $new_pendings->remain_days); ?></td><td><?php echo $new_pendings->loan_state === 'out' ? '<span class="badge badge-danger">' . lang('ui_pd_st_out') . '</span>' : '<span class="badge badge-success">' . lang('ui_pd_st_in') . '</span>'; ?></td><td><?php echo $new_pendings->start_date !== '' ? html_escape($new_pendings->start_date) : '&mdash;'; ?></td>
+                <td><?php echo number_format($new_pendings->paid_amount); ?></td><td><?php echo number_format($new_pendings->remain_amount); ?></td><td><?php echo $new_pendings->remain_days === null ? '&mdash;' : ($new_pendings->remain_days < 0 ? '<span class="text-danger">' . sprintf(lang('ui_pd_days_over'), -$new_pendings->remain_days) . '</span>' : $new_pendings->remain_days); ?></td><td><?php echo $new_pendings->loan_state === 'out' ? '<span class="badge badge-danger">' . lang('ui_pd_st_out') . '</span>' : '<span class="badge badge-success">' . lang('ui_pd_st_in') . '</span>'; ?></td><td><?php echo $new_pendings->start_date !== '' ? html_escape($new_pendings->start_date) : '&mdash;'; ?></td><td><?php echo $new_pendings->end_date !== '' ? html_escape($new_pendings->end_date) : '&mdash;'; ?></td>
                 <td>
                     <?php
                     if ($new_pendings->day == '1') {
@@ -100,7 +100,7 @@ $no = 1;
             <td><b><?php echo number_format($total_loan_amount); ?></b></td>
             <td><b><?php echo number_format((float) @$total_paid_amount); ?></b></td>
             <td><b><?php echo number_format((float) @$total_remain_amount); ?></b></td>
-            <td></td><td></td><td></td>
+            <td></td><td></td><td></td><td></td>
             <td></td>
             <td><b><?php echo number_format($total_pending_amount); ?></b></td>
             <td><b><?php echo number_format($total_penalty); ?></b></td>
@@ -184,7 +184,7 @@ $no = 1;
                                         <th>Customer</th>
                                         <th>Number</th>
                                         <th>Loan Amount</th>
-                                        <th><?php echo lang('ui_pend_paid'); ?></th><th><?php echo lang('ui_pend_remain'); ?></th><th><?php echo lang('ui_pend_days'); ?></th><th><?php echo lang('ui_pd_status'); ?></th><th><?php echo lang('ui_pend_disbursed'); ?></th>
+                                        <th><?php echo lang('ui_pend_paid'); ?></th><th><?php echo lang('ui_pend_remain'); ?></th><th><?php echo lang('ui_pend_days'); ?></th><th><?php echo lang('ui_pd_status'); ?></th><th><?php echo lang('ui_pend_disbursed'); ?></th><th><?php echo lang('ui_pd_end'); ?></th>
                                         <th>Duration Type</th>
                                         <th>Pending Amount</th>
                                         <th>Date</th>
@@ -201,7 +201,7 @@ $no = 1;
                                    <!--  <td><?php //echo $loan_aproveds->blanch_name; ?></td> -->
                                     <td><?php echo $loan_pends->phone_no; ?></td>
                                     <td><?php echo number_format($loan_pends->loan_int) ?></td>
-                                    <td><?php echo number_format($loan_pends->paid_amount); ?></td><td><?php echo number_format($loan_pends->remain_amount); ?></td><td><?php echo $loan_pends->remain_days === null ? '&mdash;' : ($loan_pends->remain_days < 0 ? '<span class="text-danger">' . sprintf(lang('ui_pd_days_over'), -$loan_pends->remain_days) . '</span>' : $loan_pends->remain_days); ?></td><td><?php echo $loan_pends->loan_state === 'out' ? '<span class="badge badge-danger">' . lang('ui_pd_st_out') . '</span>' : '<span class="badge badge-success">' . lang('ui_pd_st_in') . '</span>'; ?></td><td><?php echo $loan_pends->start_date !== '' ? html_escape($loan_pends->start_date) : '&mdash;'; ?></td>
+                                    <td><?php echo number_format($loan_pends->paid_amount); ?></td><td><?php echo number_format($loan_pends->remain_amount); ?></td><td><?php echo $loan_pends->remain_days === null ? '&mdash;' : ($loan_pends->remain_days < 0 ? '<span class="text-danger">' . sprintf(lang('ui_pd_days_over'), -$loan_pends->remain_days) . '</span>' : $loan_pends->remain_days); ?></td><td><?php echo $loan_pends->loan_state === 'out' ? '<span class="badge badge-danger">' . lang('ui_pd_st_out') . '</span>' : '<span class="badge badge-success">' . lang('ui_pd_st_in') . '</span>'; ?></td><td><?php echo $loan_pends->start_date !== '' ? html_escape($loan_pends->start_date) : '&mdash;'; ?></td><td><?php echo $loan_pends->end_date !== '' ? html_escape($loan_pends->end_date) : '&mdash;'; ?></td>
                                     <td>
                                         <?php if ($loan_pends->day == 1) {
                                                  echo "Daily";
@@ -232,7 +232,7 @@ $no = 1;
                                     <td></td>
                                     <td></td>
                                     <td></td>
-                                    <td></td><td></td><td></td><td></td><td></td>
+                                    <td></td><td></td><td></td><td></td><td></td><td></td>
                                     <td><?php //echo number_format($pend->total_pending); ?></td>
                                     <td><b><?php echo number_format($pend->total_pending); ?></b></td>
                                     <td></td>
