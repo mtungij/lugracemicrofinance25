@@ -32,6 +32,7 @@
                             <h2>
     Loan Withdrawal /
     <?php echo ($blanch_id == 'all') ? 'All BRANCHES' : $blanch_data->blanch_name; ?> /
+    <?php if (!empty($duration)): ?><?php echo ucfirst($duration); ?> / <?php endif; ?>
     From: <?php echo $from; ?> - To: <?php echo $to; ?>
 </h2>
 
@@ -39,11 +40,9 @@
                             
                             <div class="pull-right">
                                 <a href="" data-toggle="modal" data-target="#addcontact2" class="btn btn-primary"><i class="icon-calendar">Filter</i></a>
-                                <?php if (count($data) > 0) {
-                                 ?>
-                                 <a href="<?php echo base_url("admin/print_loan_withdrawalFilter/{$from}/{$to}/{$blanch_id}/{$loan_status}") ?>" class="btn btn-primary" target="_blank"><i class="icon-printer">Print</i></a>
-                             <?php }else{ ?>
-                                <?php } ?>
+                                <?php if (count($data) > 0 || count($datas) > 0): ?>
+                                 <a href="<?php echo base_url('admin/loan_withdrawal_pdf?' . http_build_query(array('from' => $from, 'to' => $to, 'blanch_id' => $blanch_id, 'duration' => (string) @$duration))); ?>" class="btn btn-danger"><i class="fa fa-file-pdf-o"></i> Download PDF</a>
+                                <?php endif; ?>
                             </div>    
                          </div>
                           <div class="body">
@@ -273,6 +272,15 @@ $total_loan_int += $loan_aproveds->loan_int;
                       <div class="col-md-6 col-6">
                         <span>To:</span>
                        <input type="date" name="to" value="<?php echo $date; ?>" class="form-control">
+                    </div>
+                    <div class="col-md-12 col-12" style="margin-top:8px">
+                        <span>Duration Type</span>
+                       <select class="form-control" name="duration">
+                           <option value="">All</option>
+                           <option value="daily"<?php echo @$duration === 'daily' ? ' selected' : ''; ?>>Daily</option>
+                           <option value="weekly"<?php echo @$duration === 'weekly' ? ' selected' : ''; ?>>Weekly</option>
+                           <option value="monthly"<?php echo @$duration === 'monthly' ? ' selected' : ''; ?>>Monthly</option>
+                       </select>
                     </div>
                     <input type="hidden" name="loan_status" value="withdrawal">
                    

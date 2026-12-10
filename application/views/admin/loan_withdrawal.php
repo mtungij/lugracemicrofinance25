@@ -210,6 +210,15 @@
                        <input type="date" name="to" value="<?php echo $date; ?>" class="form-control">
                     </div>
 
+                    <div class="col-md-12 col-12" style="margin-top:8px">
+                        <span>Duration Type</span>
+                       <select class="form-control" name="duration">
+                           <option value="">All</option>
+                           <option value="daily">Daily</option>
+                           <option value="weekly">Weekly</option>
+                           <option value="monthly">Monthly</option>
+                       </select>
+                    </div>
                     <input type="hidden" name="loan_status" value="withdrawal">
                    
                 </div>

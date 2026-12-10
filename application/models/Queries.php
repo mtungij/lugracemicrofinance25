@@ -6174,11 +6174,21 @@ public function check_empl_privillage($position_id,$empl_id,$comp_id){
  }
 
 
- public function get_previous_loan_with($from,$to,$blanch_id,$loan_status){
- 	$data = $this->db->query("SELECT * FROM tbl_outstand ot LEFT JOIN tbl_loans l ON l.loan_id = ot.loan_id JOIN tbl_blanch b ON b.blanch_id = l.blanch_id JOIN tbl_customer c ON c.customer_id = l.customer_id JOIN tbl_loan_category lc ON lc.category_id = l.category_id JOIN tbl_account_transaction at ON at.trans_id = l.method WHERE ot.loan_stat_date between '$from' and '$to' AND l.blanch_id = '$blanch_id'");
+ // Loan duration filter: '' (all) | daily | weekly | monthly -> SQL condition on tbl_loans.day.
+ public function duration_sql($duration, $l = 'l'){
+ 	switch ((string) $duration) {
+ 		case 'daily': return " AND $l.day = 1 ";
+ 		case 'weekly': return " AND $l.day = 7 ";
+ 		case 'monthly': return " AND $l.day BETWEEN 28 AND 31 ";
+ 	}
+ 	return '';
+ }
+
+ public function get_previous_loan_with($from,$to,$blanch_id,$loan_status,$duration = ''){
+ 	$data = $this->db->query("SELECT * FROM tbl_outstand ot LEFT JOIN tbl_loans l ON l.loan_id = ot.loan_id JOIN tbl_blanch b ON b.blanch_id = l.blanch_id JOIN tbl_customer c ON c.customer_id = l.customer_id JOIN tbl_loan_category lc ON lc.category_id = l.category_id JOIN tbl_account_transaction at ON at.trans_id = l.method WHERE ot.loan_stat_date between '$from' and '$to' AND l.blanch_id = '$blanch_id'" . $this->duration_sql($duration));
  	return $data->result();
  }
- public function get_previous_comp_loan_with($from, $to, $comp_id, $loan_status) {
+ public function get_previous_comp_loan_with($from, $to, $comp_id, $loan_status, $duration = '') {
     $data = $this->db->query("
         SELECT 
             b.blanch_name,
@@ -6207,7 +6217,7 @@ public function check_empl_privillage($position_id,$empl_id,$comp_id){
         WHERE ot.loan_stat_date BETWEEN '$from' AND '$to' 
         AND l.comp_id = '$comp_id'
         AND l.loan_status = '$loan_status'
-    ");
+    " . $this->duration_sql($duration));
 
     $results = [];
 
@@ -6295,13 +6305,13 @@ public function get_deleted_customers_with_branch($comp_id)
 
 
 
-public function get_previous_loan_with_total($from,$to,$blanch_id,$loan_status){
-	$data = $this->db->query("SELECT SUM(l.loan_aprove) AS total_loan_aprove,SUM(l.loan_int) AS total_loan_int FROM tbl_outstand ot LEFT JOIN tbl_loans l ON l.loan_id = ot.loan_id JOIN tbl_blanch b ON b.blanch_id = l.blanch_id JOIN tbl_customer c ON c.customer_id = l.customer_id JOIN tbl_loan_category lc ON lc.category_id = l.category_id JOIN tbl_account_transaction at ON at.trans_id = l.method WHERE ot.loan_stat_date between '$from' and '$to' AND l.blanch_id = '$blanch_id' ");
+public function get_previous_loan_with_total($from,$to,$blanch_id,$loan_status,$duration = ''){
+	$data = $this->db->query("SELECT SUM(l.loan_aprove) AS total_loan_aprove,SUM(l.loan_int) AS total_loan_int FROM tbl_outstand ot LEFT JOIN tbl_loans l ON l.loan_id = ot.loan_id JOIN tbl_blanch b ON b.blanch_id = l.blanch_id JOIN tbl_customer c ON c.customer_id = l.customer_id JOIN tbl_loan_category lc ON lc.category_id = l.category_id JOIN tbl_account_transaction at ON at.trans_id = l.method WHERE ot.loan_stat_date between '$from' and '$to' AND l.blanch_id = '$blanch_id' " . $this->duration_sql($duration));
 	return $data->row();
 }
 
 
-public function get_previous_comploan_with_total($from, $to, $comp_id, $loan_status) {
+public function get_previous_comploan_with_total($from, $to, $comp_id, $loan_status, $duration = '') {
     $data = $this->db->query("
         SELECT 
             b.blanch_name,
@@ -6316,6 +6326,7 @@ public function get_previous_comploan_with_total($from, $to, $comp_id, $loan_sta
         WHERE ot.loan_stat_date BETWEEN '$from' AND '$to' 
         AND l.comp_id = '$comp_id'
         AND l.loan_status = '$loan_status'
+        " . $this->duration_sql($duration) . "
         GROUP BY b.blanch_name
     ");
     

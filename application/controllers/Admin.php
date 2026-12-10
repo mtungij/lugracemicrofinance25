@@ -3261,6 +3261,8 @@ public function disburse($loan_id){
 		$from = $this->input->post('from');
 		$to = $this->input->post('to');
 		$loan_status = $this->input->post('loan_status');
+		$duration = $this->input->post('duration');
+		$duration = in_array($duration, array('daily', 'weekly', 'monthly'), true) ? $duration : '';
 
     $data = [];
     $datas = [];
@@ -3269,8 +3271,8 @@ public function disburse($loan_id){
     $blanch_data = null;
   
     if ($blanch_id == 'all') {
-      $datas = $this->queries->get_previous_comp_loan_with($from, $to, $comp_id, $loan_status);
-      $sumloan_withdrawal = $this->queries->get_previous_comploan_with_total($from, $to, $comp_id, $loan_status);
+      $datas = $this->queries->get_previous_comp_loan_with($from, $to, $comp_id, $loan_status, $duration);
+      $sumloan_withdrawal = $this->queries->get_previous_comploan_with_total($from, $to, $comp_id, $loan_status, $duration);
       $blanch_data = $this->queries->get_blanch_data($blanch_id);
      
         // echo "<pre>";
@@ -3278,9 +3280,9 @@ public function disburse($loan_id){
 		    // echo "</pre>";
 		    //     exit();
     } else {
-      $data = $this->queries->get_previous_loan_with($from,$to,$blanch_id,$loan_status);
+      $data = $this->queries->get_previous_loan_with($from,$to,$blanch_id,$loan_status,$duration);
       $blanch_data = $this->queries->get_blanch_data($blanch_id);
-      $sum_loan_withdrawal = $this->queries->get_previous_loan_with_total($from,$to,$blanch_id,$loan_status);
+      $sum_loan_withdrawal = $this->queries->get_previous_loan_with_total($from,$to,$blanch_id,$loan_status,$duration);
     }
     
 		
@@ -3293,8 +3295,51 @@ public function disburse($loan_id){
       'blanch_data' => $blanch_data,
       'sum_loan_withdrawal' => $sum_loan_withdrawal ?? $sumloan_withdrawal,
       'blanch_id' => $blanch_id,
-      'loan_status' => $loan_status
+      'loan_status' => $loan_status,
+      'duration' => $duration
   ]);
+	}
+
+	// Filtered loan withdrawals as PDF: same branch / dates / duration as the page.
+	public function loan_withdrawal_pdf(){
+		$this->load->model('queries');
+		$comp_id = (int) $this->session->userdata('comp_id');
+		$from = (string) $this->input->get('from');
+		$to = (string) $this->input->get('to');
+		$blanch_id = (string) $this->input->get('blanch_id');
+		$duration = (string) $this->input->get('duration');
+		$duration = in_array($duration, array('daily', 'weekly', 'monthly'), true) ? $duration : '';
+		$is_date = function ($d) { return (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $d); };
+		if (!$is_date($from) || !$is_date($to)) { show_404(); }
+		if ($blanch_id === 'all') {
+			$rows = array();
+			foreach ($this->queries->get_previous_comp_loan_with($from, $to, $comp_id, 'withdrawal', $duration) as $list) {
+				$rows = array_merge($rows, $list);
+			}
+			$branch_label = 'ALL BRANCHES';
+		} else {
+			$branch = $this->db->get_where('tbl_blanch', array('blanch_id' => (int) $blanch_id, 'comp_id' => $comp_id))->row();
+			if (!$branch) { show_404(); }
+			$rows = $this->queries->get_previous_loan_with($from, $to, (int) $blanch_id, 'withdrawal', $duration);
+			$branch_label = $branch->blanch_name;
+		}
+		$dur_name = function ($d) { $d = (int) $d; return $d === 1 ? 'Daily' : ($d === 7 ? 'Weekly' : ($d >= 28 && $d <= 31 ? 'Monthly' : '')); };
+		$out = array();
+		$t_aprove = $t_int = 0;
+		$no = 1;
+		foreach ($rows as $r) {
+			$out[] = array($no++, $r->blanch_name, trim($r->f_name . ' ' . $r->m_name . ' ' . $r->l_name), $r->loan_name,
+				(float) $r->loan_aprove, (float) $r->loan_int, $r->account_name, $dur_name($r->day), $r->session,
+				(float) $r->restration, substr((string) $r->loan_stat_date, 0, 10), substr((string) $r->loan_end_date, 0, 10));
+			$t_aprove += $r->loan_aprove;
+			$t_int += $r->loan_int;
+		}
+		$out[] = array('TOTAL', '', '', '', (float) $t_aprove, (float) $t_int, '', '', '', '', '', '');
+		$title = 'LOAN WITHDRAWAL - ' . $branch_label . ($duration ? ' - ' . strtoupper($duration) : '') . ' - ' . $from . ' TO ' . $to;
+		pdf_table_download($this->queries->get_companyData($comp_id), $title,
+			array('S/No.', 'Branch', 'Customer', 'Loan Product', 'Loan Withdrawal', 'Principal + Interest', 'Method', 'Duration',
+				'Repayments', 'Restoration', 'Withdrawal Date', 'End Date'),
+			$out, 'loan_withdrawal_' . $from . '_' . $to . ($duration ? '_' . $duration : ''));
 	}
 
   public function penalt_payments()
