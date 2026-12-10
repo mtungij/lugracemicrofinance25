@@ -11,6 +11,9 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  */
 
 if (!defined('SUB_WARN_DAYS')) { define('SUB_WARN_DAYS', 7); }
+// Company users see the "payment due soon" banner only this many days before the
+// due date (the super admin and the cron report still look SUB_WARN_DAYS ahead).
+if (!defined('SUB_BANNER_DAYS')) { define('SUB_BANNER_DAYS', 1); }
 
 if (!function_exists('sub_tables_ready')) {
     function sub_tables_ready() {
@@ -90,7 +93,7 @@ if (!function_exists('sub_branch_state')) {
  * What the logged-in user should see:
  *   locked    bool   - the user may not use the system
  *   expired   array  - expired branches relevant to the user
- *   due_soon  array  - branches whose due date is within SUB_WARN_DAYS
+ *   due_soon  array  - branches whose due date is within SUB_BANNER_DAYS (banner)
  * Admins (company account / position 22) are only locked when every branch of the
  * company is expired; officers are locked when their own branch is expired.
  */
@@ -113,7 +116,7 @@ if (!function_exists('sub_session_status')) {
         }
         foreach ($branches as $b) {
             if ($b->state === 'expired') { $out['expired'][] = $b; }
-            elseif ($b->state === 'due_soon') { $out['due_soon'][] = $b; }
+            elseif ($b->state === 'due_soon' && $b->days_left !== null && $b->days_left <= SUB_BANNER_DAYS) { $out['due_soon'][] = $b; }
         }
         if ($is_admin) {
             $out['locked'] = count($branches) > 0 && count($out['expired']) === count($branches);
