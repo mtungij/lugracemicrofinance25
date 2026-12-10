@@ -48,18 +48,18 @@
             foreach ((array) @$loans as $l) { if ((int) $l->loan_id === (int) $loan_id) { $sa_loan = $l; } }
             ?>
             <style>
-            .sa-card { background: var(--card, #fff); border: 1px solid var(--border, #e5e7eb); border-radius: 16px; padding: 22px; margin-bottom: 18px; }
+            .sa-card { background: var(--surface, #fff); border: 1px solid var(--border, #e5e7eb); border-radius: 16px; padding: 22px; margin-bottom: 18px; }
             .sa-photo { width: 150px; height: 150px; border-radius: 50%; border: 4px solid #22c55e; overflow: hidden; flex: 0 0 auto; }
             .sa-photo img { width: 100%; height: 100%; object-fit: cover; }
             .sa-name { font-weight: 800; font-size: 1.6rem; text-transform: uppercase; margin: 6px 0 14px; color: var(--text, #111827); }
             .sa-sub { font-weight: 700; color: var(--text, #111827); margin-bottom: 10px; }
-            .sa-loan { display: block; border: 1px solid var(--border, #e5e7eb); border-radius: 12px; padding: 12px 16px; margin-bottom: 8px; color: inherit; text-decoration: none !important; }
+            .sa-loan { display: block; background: var(--surface-2, #f8fafc); border: 1px solid var(--border, #e5e7eb); border-radius: 12px; padding: 12px 16px; margin-bottom: 8px; color: inherit; text-decoration: none !important; }
             .sa-loan:hover { border-color: #0891b2; }
             .sa-loan.active { border-color: #0891b2; box-shadow: 0 0 0 2px rgba(8,145,178,.25); }
             .sa-loan .t { font-weight: 600; color: var(--text, #111827); }
             .sa-loan .t:before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #2563eb; margin-right: 10px; vertical-align: middle; }
             .sa-loan .m { font-size: .82rem; color: var(--muted, #6b7280); margin-top: 4px; padding-left: 18px; }
-            .sa-loan .m b { color: var(--text, #374151); }
+            .sa-loan .m b { color: var(--text-2, #374151); }
             .sa-pill { float: right; font-size: .75rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; color: #fff; }
             .sa-pill.green { background: #059669; } .sa-pill.red { background: #dc2626; } .sa-pill.amber { background: #d97706; } .sa-pill.muted { background: #475569; }
             .sa-h { font-weight: 800; font-size: 1.25rem; margin-bottom: 14px; color: var(--text, #111827); }
