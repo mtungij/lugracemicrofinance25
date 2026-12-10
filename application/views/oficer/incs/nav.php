@@ -44,9 +44,9 @@
                         <a href="javascript:void(0);" class="lang-pill" data-toggle="dropdown" title="Language">
                             <?php echo ui_icon('globe'); ?><?php echo $ui_is_sw ? $ui_flag_tz : $ui_flag_gb; ?><?php echo $ui_is_sw ? 'SW' : 'EN'; ?>
                         </a>
-                        <div class="dropdown-menu dropdown-menu-right">
-                            <a href="<?php echo base_url('language/kiswahili'); ?>"><?php echo $ui_flag_tz; ?> Kiswahili</a>
-                            <a href="<?php echo base_url('language/english'); ?>"><?php echo $ui_flag_gb; ?> English</a>
+                        <div class="dropdown-menu dropdown-menu-right lang-menu">
+                            <a href="<?php echo base_url('language/kiswahili'); ?>"<?php echo $ui_is_sw ? ' class="active"' : ''; ?>><?php echo $ui_flag_tz; ?> <span>Kiswahili</span></a>
+                            <a href="<?php echo base_url('language/english'); ?>"<?php echo $ui_is_sw ? '' : ' class="active"'; ?>><?php echo $ui_flag_gb; ?> <span>English</span></a>
                         </div>
                     </div>
                     <button type="button" class="topbar-icon" id="themeToggle" title="Dark mode"><?php echo ui_icon('moon','icon-moon') . ui_icon('sun','icon-sun'); ?></button>

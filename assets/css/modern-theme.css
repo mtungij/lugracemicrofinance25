@@ -129,6 +129,13 @@ hr { border-color: var(--border); }
     text-decoration: none !important; cursor: pointer;
 }
 .lang-pill svg { width: 22px; height: 15px; border-radius: 2px; }
+/* Language menu: small flags, one row per language, current one marked. */
+.lang-menu { min-width: 170px; padding: 6px !important; border-radius: 12px !important; }
+.lang-menu a { display: flex !important; align-items: center; gap: 10px; padding: 9px 12px !important; border-radius: 8px; color: var(--text, #0f172a) !important; font-weight: 500; text-decoration: none !important; }
+.lang-menu a:hover { background: var(--primary-soft, #ecfeff); }
+.lang-menu a.active { background: var(--primary-soft, #ecfeff); color: var(--primary-600, #0891b2) !important; font-weight: 700; }
+.lang-menu a.active::after { content: "\2713"; margin-left: auto; }
+.lang-menu svg { width: 24px !important; height: 16px !important; flex: 0 0 24px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(15,23,42,.12); }
 
 .user-chip {
     display: inline-flex; align-items: center; gap: 10px;
