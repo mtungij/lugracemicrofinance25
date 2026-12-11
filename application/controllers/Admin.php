@@ -5578,6 +5578,13 @@ $sqldata="UPDATE `tbl_depost` SET `depost`= '$remain_oldDepost',`sche_principal`
     //end withdrwal function 
 
     public function reject_loan($loan_id){
+    // Own company, and only a loan that is still waiting for approval.
+    $own = $this->db->get_where('tbl_loans', array('loan_id' => (int) $loan_id, 'comp_id' => (int) $this->session->userdata('comp_id')))->row();
+    if (!$own) { show_404(); }
+    if ($own->loan_status !== 'open') {
+        $this->session->set_flashdata('error', lang('ui_af_err_not_open'));
+        return redirect('admin/loan_pending');
+    }
     $this->load->model('queries');
     $data = $this->queries->get_loan_rejectData($loan_id);
     // print_r($data);

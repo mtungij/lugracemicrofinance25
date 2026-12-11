@@ -409,7 +409,7 @@ $af_days = array(lang('ui_af_d_sun'), lang('ui_af_d_mon'), lang('ui_af_d_tue'), 
                                 </div>
                             </div>
                             <button type="button" class="af-cal" data-toggle="modal" data-target="#afCalModal">
-                                <span class="ic"><i class="fa fa-calendar"></i></span>
+                                <span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
                                 <span><b><?php echo lang('ui_af_cal_btn'); ?></b><small><?php echo lang('ui_af_cal_sub'); ?></small></span>
                                 <span>&rsaquo;</span>
                             </button>

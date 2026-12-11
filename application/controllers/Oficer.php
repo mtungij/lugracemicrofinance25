@@ -5027,6 +5027,30 @@ public function reject_loan($loan_id){
     return redirect('oficer/loan_pending');
 }
 
+// Send a rejected loan back for approval (it shows again under pending loans
+// and the admin decides on view_Dataloan). POST; own company; only while the
+// customer has no other loan waiting or running.
+public function reapply_loan($loan_id){
+    if ($this->input->method() !== 'post') { show_404(); }
+    $loan = $this->company_loan($loan_id);
+    if (!$loan) { show_404(); }
+    if ($loan->loan_status !== 'reject') {
+        $this->session->set_flashdata('error', lang('ui_rl_not_rejected'));
+        return redirect('oficer/loan_rejected');
+    }
+    $busy = $this->db->where('customer_id', $loan->customer_id)->where('loan_id !=', $loan->loan_id)
+        ->where_in('loan_status', array('open', 'aproved', 'disbarsed', 'withdrawal', 'out'))
+        ->count_all_results('tbl_loans');
+    if ($busy > 0) {
+        $this->session->set_flashdata('error', lang('ui_rl_busy'));
+        return redirect('oficer/loan_rejected');
+    }
+    $this->db->where('loan_id', $loan->loan_id)->where('loan_status', 'reject')
+        ->update('tbl_loans', array('loan_status' => 'open', 'loan_day' => date('Y-m-d H:i:s')));
+    $this->session->set_flashdata('massage', lang('ui_rl_done'));
+    return redirect('oficer/loan_pending');
+}
+
 public function loan_rejected(){
     $this->load->model('queries');
     $blanch_id = $this->session->userdata('blanch_id');

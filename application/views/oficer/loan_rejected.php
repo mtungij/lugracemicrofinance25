@@ -24,6 +24,9 @@
                             </div> 
                         </div> 
                     <?php endif; ?>
+                  <?php if ($das = $this->session->flashdata('error')): ?>
+                    <div class="row"><div class="col-md-12"><div class="alert alert-danger"><?php echo html_escape($das); ?></div></div></div>
+                  <?php endif; ?>
             <div class="row clearfix">
                 <div class="col-lg-12">
                     <div class="card">
@@ -46,7 +49,7 @@
                                     <th><?php echo $this->lang->line("number_repayment_menu"); ?></th>
                                     <th><?php echo $this->lang->line("status_loan_menu"); ?></th>
                                     <th><?php echo $this->lang->line("status_customer_menu"); ?></th>
-                                   <!--  <th>Action</th> -->
+                                    <th><?php echo lang('ui_rl_action'); ?></th>
                                         </tr>
                                     </thead>
                                    
@@ -99,6 +102,10 @@
                                             <?php } ?>
                                                 
                                             </td>   
+                                        <td>
+                                            <button type="button" class="btn btn-sm btn-primary js-reapply" data-url="<?php echo base_url('oficer/reapply_loan/' . (int) $loan_pendings->loan_id); ?>"
+                                                data-name="<?php echo html_escape(trim($loan_pendings->f_name . ' ' . $loan_pendings->l_name) . ' - TZS ' . number_format((float) $loan_pendings->how_loan)); ?>"><i class="fa fa-refresh"></i> <?php echo lang('ui_rl_btn'); ?></button>
+                                        </td>
                   <!--                           <td>
                 <div class="btn-group" role="group" aria-label="Button group with nested dropdown">
 
@@ -138,3 +145,32 @@
 <?php include('incs/footer.php'); ?>
 
 
+
+<div class="modal fade" id="reapplyModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content" style="border:0;border-radius:14px;background:var(--surface,#fff);color:var(--text,#111827);">
+      <form method="post" id="reapplyForm" action="">
+        <input type="hidden" name="<?php echo $this->security->get_csrf_token_name(); ?>" value="<?php echo $this->security->get_csrf_hash(); ?>">
+        <div class="modal-body" style="padding:24px;">
+          <h5 style="font-weight:800;margin:0 0 8px;"><?php echo lang('ui_rl_title'); ?></h5>
+          <p style="margin:0 0 6px;font-weight:600;" id="reapplyName"></p>
+          <p style="margin:0;color:var(--text-2,#4b5563);"><?php echo lang('ui_rl_text'); ?></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-default" data-dismiss="modal"><?php echo lang('ui_af_cancel'); ?></button>
+          <button type="submit" class="btn btn-primary"><?php echo lang('ui_rl_btn'); ?></button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<script>
+$(function () {
+  $('#reapplyModal').appendTo('body');
+  $(document).on('click', '.js-reapply', function () {
+    $('#reapplyForm').attr('action', $(this).data('url'));
+    $('#reapplyName').text($(this).data('name'));
+    $('#reapplyModal').modal('show');
+  });
+});
+</script>
