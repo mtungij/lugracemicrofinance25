@@ -1074,6 +1074,7 @@ $lang['ui_sp_add_another'] = 'Ongeza Mdhamini Mwingine';
 $lang['ui_sp_business'] = 'Biashara ya Mdhamini';
 $lang['ui_sp_business_ph'] = 'Biashara ya mdhamini';
 $lang['ui_sp_continue'] = 'Endelea na Fomu ya Mkopo';
+$lang['ui_sp_del_confirm'] = 'Mdhamini huyu ataondolewa kwa mteja huyu. Uendelee?';
 $lang['ui_sp_delete_confirm'] = 'Umfute mdhamini %s? Hatamdhamini tena mteja huyu, na utaweza kusajili mdhamini mpya.';
 $lang['ui_sp_delete_failed'] = 'Imeshindikana kumfuta mdhamini.';
 $lang['ui_sp_deleted'] = 'Mdhamini wa zamani amefutwa. Sajili mdhamini mpya hapa chini.';

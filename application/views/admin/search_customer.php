@@ -130,6 +130,10 @@
                                             <td><a href="" class="btn btn-sm btn-icon btn-pure btn-primary on-default m-r-5 button-edit"
                                             data-toggle="modal" data-target="#addcontact1<?php echo $sponsers_datas->sp_id; ?>" data-original-title="Edit"><i class="icon-pencil"></i>
                                         </a>
+                                        <button type="button" class="btn btn-sm btn-outline-danger" title="<?php echo lang('ui_sp_remove_one'); ?>"
+                                            data-confirm-delete="<?php echo base_url('admin/delete_sponser/' . (int) $sponsers_datas->sp_id); ?>"
+                                            data-title="<?php echo html_escape(lang('ui_sp_remove_one') . ': ' . $sponsers_datas->sp_name . ' ' . $sponsers_datas->sp_lname); ?>"
+                                            data-text="<?php echo html_escape(lang('ui_sp_del_confirm')); ?>"><i class="fa fa-trash"></i></button>
                                        
                                     </td>
                                 </tr>
@@ -193,10 +197,23 @@
                  <?php } ?>
 
 
-                                <div class="col-md-12">
+                <?php $sf_count = is_array($sponsers_data) ? count($sponsers_data) : 0;
+                      $sf_open = $sf_count === 0 || $this->input->get('add_sponsor'); ?>
+                <?php if ($sf_count > 0): ?>
+                <div class="col-md-12">
+                    <div class="card"><div class="body" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                        <p style="margin:0;"><?php echo lang('ui_sp_review_hint'); ?></p>
+                        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                            <button type="button" class="btn btn-info" id="sfAddAnother" onclick="var w=document.getElementById('sf-add-wrap');w.style.display='';w.scrollIntoView({behavior:'smooth'});document.getElementById('sp_name').focus();">+ <?php echo lang('ui_sp_add_another'); ?></button>
+                            <a href="<?php echo base_url('admin/loan_applicationForm/' . $customer->customer_id); ?>" class="btn btn-success"><?php echo lang('ui_sp_continue'); ?> &rarr;</a>
+                        </div>
+                    </div></div>
+                </div>
+                <?php endif; ?>
+                                <div class="col-md-12" id="sf-add-wrap"<?php echo $sf_open ? '' : ' style="display:none"'; ?>>
                     <div class="card">
                         <div class="header">
-                            <h2>TAARIFA ZA MDHAMINI</h2>
+                            <?php if ($sf_count > 0): ?><h2><?php echo lang('ui_sp_register_another'); ?></h2><?php else: ?><h2>TAARIFA ZA MDHAMINI</h2><?php endif; ?>
                         </div>
                         <div class="body">
             <?php echo form_open("admin/create_sponser/{$customer->customer_id}"); ?>
@@ -234,6 +251,7 @@
 
     <div class="text-center">
     <button type="submit" class="btn btn-primary"><i class="icon-pencil">Hifadhi</i></button>
+    <button type="submit" name="add_another" value="1" class="btn btn-outline-primary"><?php echo lang('ui_sp_save_add_another'); ?></button>
     <?php if (@$data_loan_desc->loan_status == 'open' || @$data_loan_desc->loan_status == 'reject' || @$data_loan_desc->loan_status == 'out' || @$data_loan_desc->loan_status == 'withdrawal') {
      ?>
 <a href="<?php echo base_url("admin/loan_applicationForm/{$customer->customer_id}"); ?>" class="btn btn-primary">Mbele</a>
@@ -258,6 +276,7 @@
 
 
 <?php include('incs/footer.php'); ?>
+<?php include(APPPATH . 'views/admin/incs/confirm_delete_modal.php'); ?>
 
 
 

@@ -1076,6 +1076,7 @@ $lang['ui_sp_add_another'] = 'Add another guarantor';
 $lang['ui_sp_business'] = 'Guarantor Business';
 $lang['ui_sp_business_ph'] = 'Guarantor\'s business';
 $lang['ui_sp_continue'] = 'Continue to Loan Form';
+$lang['ui_sp_del_confirm'] = 'This guarantor will be removed from this customer. Continue?';
 $lang['ui_sp_delete_confirm'] = 'Delete guarantor %s? They will no longer guarantee this customer, and you can then register a new guarantor.';
 $lang['ui_sp_delete_failed'] = 'Failed to delete the guarantor.';
 $lang['ui_sp_deleted'] = 'Previous guarantor removed. Register the new guarantor below.';

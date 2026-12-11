@@ -1993,21 +1993,26 @@ $this->load->view('admin/search_customer',['customer'=>$customer,'sponser'=>$spo
 
 
     public function create_sponser($customer_id){
+           // Customer comes from the URL and must belong to this company.
+           $customer = $this->db->get_where('tbl_customer', array(
+             'customer_id' => (int) $customer_id,
+             'comp_id'     => $this->session->userdata('comp_id'),
+           ))->row();
+           if (!$customer) {
+             show_404();
+           }
+           $back = "admin/edit_viewSponser/".$customer->customer_id;
             //Prepare array of user data
             $data = array(
             'sp_name'=> $this->input->post('sp_name'),
             'sp_mname'=> $this->input->post('sp_mname'),
-            'customer_id'=> $this->input->post('customer_id'),
-            'comp_id'=> $this->input->post('comp_id'),
+            'customer_id'=> $customer->customer_id,
+            'comp_id'=> $customer->comp_id,
             'sp_lname'=> $this->input->post('sp_lname'),
             'sp_phone_no'=> $this->input->post('sp_phone_no'),
             'sp_relation'=> $this->input->post('sp_relation'),
             'created_at'    => date('Y-m-d H:i:s'),
             );
-            //   echo "<pre>";
-            // print_r($data);
-            //  echo "</pre>";
-            //   exit();
 
            // Report every missing / invalid field at once.
            $labels = array(
@@ -2028,22 +2033,67 @@ $this->load->view('admin/search_customer',['customer'=>$customer,'sponser'=>$spo
                $errors[] = lang('ui_phone_invalid');
              } else {
                $data['sp_phone_no'] = $phone; // stored as 255XXXXXXXXX
+               // Several guarantors are allowed, but not the same one twice.
+               if ($this->db->where('customer_id', $customer->customer_id)->where('sp_phone_no', $phone)->count_all_results('tbl_sponser') > 0) {
+                 $errors[] = lang('ui_sp_dup_phone');
+               }
              }
            }
            if ($errors) {
              $this->session->set_flashdata('error', '<strong>' . html_escape(lang('ui_form_errors_title')) . '</strong><ul style="margin:6px 0 0 18px;padding:0;"><li>' . implode('</li><li>', array_map('html_escape', $errors)) . '</li></ul>');
-             return redirect("admin/edit_viewSponser/".$customer_id);
+             return redirect($back.'?add_sponsor=1');
            }
 
            $this->load->model('queries'); 
-           $data = $this->queries->insert_sponser_info($data);
-            //Storing insertion status message.
-            if($data){
-            	$this->session->set_flashdata('massage','Gualantors information Saved successfully');
+           $ok = $this->queries->insert_sponser_info($data);
+            if($ok){
+            	$this->session->set_flashdata('massage', lang('ui_sp_saved'));
                }else{
                 $this->session->set_flashdata('error','Data failed!!');
+                return redirect($back.'?add_sponsor=1');
             }
-        return redirect("admin/edit_viewSponser/".$customer_id);        
+           if ($this->input->post('add_another')) {
+             return redirect($back.'?add_sponsor=1'); // one more (optional) guarantor
+           }
+           return redirect("admin/loan_applicationForm/".$customer->customer_id);
+    }
+
+    // Remove one guarantor of a customer of this company. POST only; not
+    // while the customer has a running loan.
+    public function delete_sponser($sp_id){
+      if ($this->input->method() !== 'post') {
+        show_404();
+      }
+      $sponser = $this->db->query(
+        "SELECT s.* FROM tbl_sponser s JOIN tbl_customer c ON c.customer_id = s.customer_id
+          WHERE s.sp_id = ? AND c.comp_id = ?",
+        array((int) $sp_id, $this->session->userdata('comp_id'))
+      )->row();
+      if (!$sponser) {
+        $this->session->set_flashdata('error', lang('ui_sp_not_found'));
+        return redirect('admin/teller_dashboard');
+      }
+      $back = 'admin/edit_viewSponser/'.$sponser->customer_id;
+      $running = $this->db->where('customer_id', $sponser->customer_id)
+        ->where_in('loan_status', array('disbarsed', 'withdrawal', 'out'))
+        ->count_all_results('tbl_loans');
+      if ($running > 0) {
+        $this->session->set_flashdata('error', lang('ui_owing_blocked'));
+        return redirect($back);
+      }
+      if ($this->db->delete('tbl_sponser', array('sp_id' => $sponser->sp_id))) {
+        foreach (array($sponser->sp_passport, $sponser->sp_id_letter, $sponser->sp_id_card) as $file) {
+          $file = (string) $file;
+          if ($file !== '' && strpos($file, '..') === false
+              && (strpos($file, 'assets/upload/sponser/') === 0 || strpos($file, 'assets/upload/customer_docs/') === 0)) {
+            @unlink(FCPATH.$file);
+          }
+        }
+        $this->session->set_flashdata('massage', lang('ui_sp_deleted'));
+      } else {
+        $this->session->set_flashdata('error', lang('ui_sp_delete_failed'));
+      }
+      return redirect($back);
     }
 
 
