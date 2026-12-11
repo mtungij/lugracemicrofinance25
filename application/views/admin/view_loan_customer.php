@@ -58,7 +58,7 @@ if (!empty($customer->id_card_file)) { $vc_docs[] = array($customer->id_card_fil
 .vc-photo { width: 130px; height: 130px; margin: 0 auto 14px; border-radius: 50%; border: 4px solid #10b981; padding: 3px; background: var(--surface, #fff); }
 .vc-card.sp .vc-photo { border-color: #f97316; }
 .vc-photo img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; max-width: none; }
-.vc-name { text-align: center; font-weight: 800; font-size: 1.45rem; text-transform: uppercase; color: #059669; margin: 0 0 6px; line-height: 1.25; }
+.vc-name { text-align: center; font-weight: 800; font-size: 1.2rem; text-transform: uppercase; color: #059669; margin: 0 0 6px; line-height: 1.25; }
 .vc-card.sp .vc-name { color: #ea580c; }
 .vc-phone { text-align: center; color: var(--text-2, #4b5563); margin-bottom: 18px; }
 .vc-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border, #e5e7eb); color: var(--text-2, #4b5563); }
@@ -75,7 +75,7 @@ if (!empty($customer->id_card_file)) { $vc_docs[] = array($customer->id_card_fil
 .vc-more div b { color: var(--text, #111827); text-transform: uppercase; }
 </style>
                     <div class="row clearfix" style="margin-bottom:20px;justify-content:space-between;">
-                        <div class="col-lg-5 col-md-6 col-12 mb-3">
+                        <div class="col-xl-3 col-lg-4 col-md-6 col-12 mb-3">
                             <div class="vc-card cu">
                                 <div class="vc-photo"><img src="<?php echo $vc_photo; ?>" alt=""></div>
                                 <h3 class="vc-name"><?php echo html_escape($vc_name); ?></h3>
@@ -94,7 +94,7 @@ if (!empty($customer->id_card_file)) { $vc_docs[] = array($customer->id_card_fil
                                 </div>
                             </div>
                         </div>
-                        <div class="col-lg-5 col-md-6 col-12 mb-3">
+                        <div class="col-xl-3 col-lg-4 col-md-6 col-12 mb-3">
                             <div class="vc-card sp">
                                 <?php if ($vc_sp): ?>
                                 <div class="vc-photo"><img src="<?php echo !empty($vc_sp->sp_passport) ? base_url($vc_sp->sp_passport) : base_url('assets/img/male.jpeg'); ?>" alt=""></div>
