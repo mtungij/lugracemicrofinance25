@@ -38,76 +38,89 @@
             <div class="row clearfix">
                 <div class="col-lg-12 col-md-12">
 
-                    <div class="card">
-                        <div class="row profile_state">
-                            <div class="col-lg-6 col-md-6 col-sm-12 col-12 mb-3">
-                                <div class="body">
-                                   <div class="card" style="border:1px solid #e0e0e0;border-radius:8px;padding:12px;min-height:300px;width:100%;">
-                                       <div class="text-center mb-2">
-                                           <?php if ($customer->passport == TRUE) { ?>
-                                           <img src="<?php echo base_url().$customer->passport; ?>" class="rounded-circle" alt="customer image" style="width:100px;height:100px;object-fit:cover;">
-                                           <?php } else { ?>
-                                           <img src="<?php echo base_url().'assets/img/male.jpeg'; ?>" class="rounded-circle" alt="customer image" style="width:100px;height:100px;object-fit:cover;">
-                                           <?php } ?>
-                                           <div><small class="text-muted">Customer Passport</small></div>
-                                       </div>
-                                       <table class="table table-sm mb-0">
-                                           <tr>
-                                               <th style="width:45%">Full Name</th>
-                                               <td><?= htmlspecialchars($customer->f_name.' '.$customer->m_name.' '.$customer->l_name) ?></td>
-                                           </tr>
-                                           <tr>
-                                               <th>Phone</th>
-                                               <td><?= htmlspecialchars($customer->phone_no) ?></td>
-                                           </tr>
-                                           <tr>
-                                               <th>Ward</th>
-                                               <td><?= htmlspecialchars($customer->ward) ?></td>
-                                           </tr>
-                                           <tr>
-                                               <th>Street</th>
-                                               <td><?= htmlspecialchars($customer->street) ?></td>
-                                           </tr>
-                                       </table>
-                                   </div>
+<?php
+// Customer + guarantor cards. A customer can have several guarantors: the
+// first is shown in full, the others are listed by name under it.
+$vc_photo = !empty($customer->passport) ? base_url($customer->passport) : base_url('assets/img/male.jpeg');
+$vc_name = trim($customer->f_name . ' ' . $customer->m_name . ' ' . $customer->l_name);
+$vc_loans = is_array($loan_history) ? count($loan_history) : 0;
+$vc_new = $vc_loans <= 1;
+$vc_sps = is_array($sponser_detail) ? array_values($sponser_detail) : array();
+$vc_sp = $vc_sps ? $vc_sps[0] : null;
+$vc_docs = array();
+if (!empty($customer->id_letter_file)) { $vc_docs[] = array($customer->id_letter_file, lang('ui_id_letter')); }
+if (!empty($customer->id_card_file)) { $vc_docs[] = array($customer->id_card_file, lang('ui_id_card')); }
+?>
+<style>
+.vc-card { background: var(--surface, #fff); border: 1px solid var(--border, #e5e7eb); border-top: 4px solid #10b981; border-radius: 14px; padding: 24px 20px 18px; height: 100%; box-shadow: 0 4px 14px rgba(0,0,0,.05); }
+.vc-card.sp { border-top-color: #f97316; background: linear-gradient(180deg, rgba(249,115,22,.07), var(--surface, #fff) 45%); }
+.vc-card.cu { background: linear-gradient(180deg, rgba(16,185,129,.07), var(--surface, #fff) 45%); }
+.vc-photo { width: 130px; height: 130px; margin: 0 auto 14px; border-radius: 50%; border: 4px solid #10b981; padding: 3px; background: var(--surface, #fff); }
+.vc-card.sp .vc-photo { border-color: #f97316; }
+.vc-photo img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; max-width: none; }
+.vc-name { text-align: center; font-weight: 800; font-size: 1.45rem; text-transform: uppercase; color: #059669; margin: 0 0 6px; line-height: 1.25; }
+.vc-card.sp .vc-name { color: #ea580c; }
+.vc-phone { text-align: center; color: var(--text-2, #4b5563); margin-bottom: 18px; }
+.vc-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border, #e5e7eb); color: var(--text-2, #4b5563); }
+.vc-row b { color: var(--text, #111827); text-align: right; }
+.vc-pill { background: #10b981; color: #fff; border-radius: 999px; padding: 3px 12px; font-size: .8rem; font-weight: 600; }
+.vc-pill.old { background: #0891b2; }
+.vc-docs { margin-top: 14px; }
+.vc-docs h6 { font-weight: 800; color: var(--text, #111827); margin-bottom: 8px; }
+.vc-docs a { display: block; padding: 3px 0; color: var(--primary, #0891b2); }
+.vc-docs .none { color: var(--muted, #9ca3af); font-size: .9rem; }
+.vc-more { margin-top: 14px; border-top: 1px dashed var(--border, #e5e7eb); padding-top: 12px; }
+.vc-more h6 { font-weight: 800; color: var(--text, #111827); margin-bottom: 8px; }
+.vc-more div { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; color: var(--text-2, #4b5563); }
+.vc-more div b { color: var(--text, #111827); text-transform: uppercase; }
+</style>
+                    <div class="row clearfix" style="margin-bottom:20px;">
+                        <div class="col-lg-6 col-md-6 col-12 mb-3">
+                            <div class="vc-card cu">
+                                <div class="vc-photo"><img src="<?php echo $vc_photo; ?>" alt=""></div>
+                                <h3 class="vc-name"><?php echo html_escape($vc_name); ?></h3>
+                                <div class="vc-phone"><?php echo html_escape($customer->phone_no); ?></div>
+                                <div class="vc-row"><span><?php echo lang('ui_cp_status'); ?></span><span class="vc-pill<?php echo $vc_new ? '' : ' old'; ?>"><?php echo lang($vc_new ? 'ui_vc_new' : 'ui_vc_returning'); ?></span></div>
+                                <div class="vc-row"><span><?php echo lang('ui_cp_member_since'); ?></span><b><?php echo html_escape($customer->reg_date); ?></b></div>
+                                <?php if (!empty($customer->ward) || !empty($customer->street)): ?>
+                                <div class="vc-row"><span><?php echo lang('ui_vc_address'); ?></span><b><?php echo html_escape(trim($customer->ward . ', ' . $customer->street, ', ')); ?></b></div>
+                                <?php endif; ?>
+                                <div class="vc-docs">
+                                    <h6>&#128206; <?php echo lang('ui_vc_cu_docs'); ?>:</h6>
+                                    <?php foreach ($vc_docs as $d): ?>
+                                    <a href="<?php echo base_url($d[0]); ?>" target="_blank" rel="noopener">&#128196; <?php echo html_escape($d[1]); ?></a>
+                                    <?php endforeach; ?>
+                                    <?php if (!$vc_docs): ?><span class="none"><?php echo lang('ui_vc_no_docs'); ?></span><?php endif; ?>
                                 </div>
                             </div>
-                            <div class="col-lg-6 col-md-6 col-sm-12 col-12 mb-3">
-                                <div class="body">
-                                   <?php 
-                                   $sp = !empty($sponser_detail) ? $sponser_detail[0] : null; ?>
-                                   <div class="card" style="border:1px solid #e0e0e0;border-radius:8px;padding:12px;min-height:300px;width:100%;">
-                                       <div class="text-center mb-2">
-                                           <?php if (!empty($sp->sp_passport)) { ?>
-                                           <img src="<?php echo base_url().$sp->sp_passport; ?>" class="rounded-circle" alt="sponsor passport" style="width:100px;height:100px;object-fit:cover;">
-                                           <?php } else { ?>
-                                           <img src="<?php echo base_url().'assets/img/male.jpeg'; ?>" class="rounded-circle" alt="sponsor passport" style="width:100px;height:100px;object-fit:cover;">
-                                           <?php } ?>
-                                           <div><small class="text-muted">Sponsor Passport</small></div>
-                                       </div>
-                                       <table class="table table-sm mb-0">
-                                           <tr>
-                                               <th style="width:45%">Full Name</th>
-                                               <td><?= !empty($sp) ? htmlspecialchars($sp->sp_name.' '.$sp->sp_mname.' '.$sp->sp_lname) : '-' ?></td>
-                                           </tr>
-                                           <tr>
-                                               <th>Phone</th>
-                                               <td><?= !empty($sp) ? htmlspecialchars($sp->sp_phone_no) : '-' ?></td>
-                                           </tr>
-                                           <tr>
-                                               <th>Relationship</th>
-                                               <td><?= !empty($sp) ? htmlspecialchars($sp->sp_relation) : '-' ?></td>
-                                           </tr>
-                                           <tr>
-                                               <th>Business</th>
-                                               <td><?= !empty($sp) ? htmlspecialchars($sp->sp_bussines_area) : '-' ?></td>
-                                           </tr>
-                                       </table>
-                                   </div>
+                        </div>
+                        <div class="col-lg-6 col-md-6 col-12 mb-3">
+                            <div class="vc-card sp">
+                                <?php if ($vc_sp): ?>
+                                <div class="vc-photo"><img src="<?php echo !empty($vc_sp->sp_passport) ? base_url($vc_sp->sp_passport) : base_url('assets/img/male.jpeg'); ?>" alt=""></div>
+                                <h3 class="vc-name"><?php echo html_escape(trim($vc_sp->sp_name . ' ' . $vc_sp->sp_mname . ' ' . $vc_sp->sp_lname)); ?></h3>
+                                <div class="vc-phone"><?php echo html_escape($vc_sp->sp_phone_no); ?></div>
+                                <div class="vc-row"><span><?php echo lang('ui_cp_relation'); ?></span><b><?php echo html_escape($vc_sp->sp_relation); ?></b></div>
+                                <div class="vc-row"><span><?php echo lang('ui_vc_business'); ?></span><b><?php echo html_escape($vc_sp->sp_bussines_area); ?></b></div>
+                                <div class="vc-docs">
+                                    <h6>&#128206; <?php echo lang('ui_vc_sp_docs'); ?>:</h6>
+                                    <?php if (!empty($vc_sp->sp_id_letter)): ?><a href="<?php echo base_url($vc_sp->sp_id_letter); ?>" target="_blank" rel="noopener">&#128196; <?php echo lang('ui_id_letter'); ?></a><?php endif; ?>
+                                    <?php if (!empty($vc_sp->sp_id_card)): ?><a href="<?php echo base_url($vc_sp->sp_id_card); ?>" target="_blank" rel="noopener">&#128196; <?php echo lang('ui_id_card'); ?></a><?php endif; ?>
+                                    <?php if (empty($vc_sp->sp_id_letter) && empty($vc_sp->sp_id_card)): ?><span class="none"><?php echo lang('ui_vc_no_docs'); ?></span><?php endif; ?>
                                 </div>
+                                <?php if (count($vc_sps) > 1): ?>
+                                <div class="vc-more">
+                                    <h6><?php echo lang('ui_vc_other_sps'); ?>:</h6>
+                                    <?php foreach (array_slice($vc_sps, 1) as $o): ?>
+                                    <div><b><?php echo html_escape(trim($o->sp_name . ' ' . $o->sp_mname . ' ' . $o->sp_lname)); ?></b><span><?php echo html_escape($o->sp_phone_no); ?></span></div>
+                                    <?php endforeach; ?>
+                                </div>
+                                <?php endif; ?>
+                                <?php else: ?>
+                                <div class="vc-photo"><img src="<?php echo base_url('assets/img/male.jpeg'); ?>" alt=""></div>
+                                <div class="vc-phone"><?php echo lang('ui_cp_no_guarantors'); ?></div>
+                                <?php endif; ?>
                             </div>
-                           
-                            
                         </div>
                     </div>
                 </div>
