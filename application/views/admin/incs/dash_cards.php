@@ -93,7 +93,7 @@ $dash_branch = isset($dash_branch) ? $dash_branch : null;
                 </div>
                 <div class="col-lg-3 col-md-6">
                     <div class="card top_counter currency_state grad-green">
-                    <a href="<?php echo base_url('admin/get_loan_aproved'); ?>" title="Mikopo iliyopitishwa inayosubiri kutolewa">
+                    <a href="<?php echo base_url('admin/disburse_loan'); ?>" title="Mikopo iliyopitishwa inayosubiri kutolewa">
                         <div class="body">
                             <div class="icon tone-green"><?php echo ui_icon('check-circle'); ?></div>
                             <div class="content">

@@ -2498,8 +2498,10 @@ public function update_password_data($comp_id, $userdata)
     	$amount_col = ($status === 'open') ? 'how_loan' : 'loan_aprove';
     	$this->db->select("COUNT(*) AS loans, COALESCE(SUM($amount_col),0) AS amount", false)
     		->from('tbl_loans')
-    		->where('comp_id', $comp_id)
-    		->where('loan_status', $status);
+    		->where('comp_id', $comp_id);
+    	// Approving a loan disburses it at once (status 'disbarsed' = approved,
+    	// waiting to be given out), so "approved" counts both.
+    	$this->db->where_in('loan_status', $status === 'aproved' ? array('aproved', 'disbarsed') : array($status));
     	if ($blanch_id !== null) {
     		$this->db->where('blanch_id', $blanch_id);
     	}
