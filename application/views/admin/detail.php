@@ -114,7 +114,7 @@
         </div>
             <div class="text-center">
            <!--  <button type="submit" class="btn btn-primary"><i class="icon-pencil">Save</i></button> -->
-            <a href="<?php echo base_url("admin/customer_profile/{$customer->customer_id}") ?>" class="btn btn-primary btn-elevate btn-pill">Finish</a>
+            <a href="<?php echo base_url('admin/search_customer?customer_id=' . (int) $customer->customer_id); ?>" class="btn btn-primary btn-elevate btn-pill">Finish</a>
             </div>
         
         <?php //echo form_close();  ?>
