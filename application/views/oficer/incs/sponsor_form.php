@@ -1,10 +1,10 @@
 <?php
 /*
  * Guarantor registration form (search_customer and sponser_view).
- * A customer has one guarantor. If one is already registered (e.g. from the
- * previous loan) the form is hidden: the officer either continues with that
- * guarantor or deletes them in the table above (customer_card.php with
- * $cc_can_delete) and then registers the new one here.
+ * A customer can have one or more guarantors. If some are already
+ * registered (e.g. from the previous loan) the officer is asked whether they
+ * still guarantee the new loan; the form for another (optional) guarantor is
+ * hidden behind "Add another guarantor" unless the last submit failed.
  * Needs: $customer, $sponsers_data (guarantors already registered).
  */
 $sf_old = $this->session->flashdata('sp_old');
@@ -95,36 +95,62 @@ html[data-theme="dark"] .sf-errors { background: rgba(220,38,38,.12); border-col
                         <?php echo sprintf(lang('ui_sq_text'), '<strong>' . html_escape($sq_customer) . '</strong>'); ?>
                     <?php endif; ?>
                 </div>
+                <?php foreach ($sponsers_data as $sq_row):
+                    $sq_nm = trim($sq_row->sp_name . ' ' . $sq_row->sp_mname . ' ' . $sq_row->sp_lname);
+                    $sq_ph = !empty($sq_row->sp_passport) ? base_url($sq_row->sp_passport) : base_url('assets/img/male.jpeg'); ?>
                 <div class="sq-g">
-                    <img src="<?php echo $sq_photo; ?>" alt="">
-                    <div>
-                        <div class="nm"><?php echo html_escape($sq_guarantor); ?></div>
-                        <div class="meta"><?php echo html_escape($sq_g->sp_phone_no); ?> &middot; <?php echo html_escape($sq_g->sp_relation); ?></div>
+                    <img src="<?php echo $sq_ph; ?>" alt="">
+                    <div style="flex:1;">
+                        <div class="nm"><?php echo html_escape($sq_nm); ?></div>
+                        <div class="meta"><?php echo html_escape($sq_row->sp_phone_no); ?> &middot; <?php echo html_escape($sq_row->sp_relation); ?></div>
                     </div>
+                    <?php if ($sf_count > 1): ?>
+                    <?php echo form_open('oficer/delete_sponser/' . (int) $sq_row->sp_id, array('style' => 'margin:0')); ?>
+                        <button type="submit" class="btn btn-sm btn-outline-danger"><?php echo lang('ui_sp_remove_one'); ?></button>
+                    <?php echo form_close(); ?>
+                    <?php endif; ?>
                 </div>
+                <?php endforeach; ?>
                 <div class="sq-ask"><?php echo lang('ui_sq_ask'); ?></div>
             </div>
             <div class="modal-footer">
+                <?php if ($sf_count === 1): ?>
                 <?php echo form_open('oficer/delete_sponser/' . (int) $sq_g->sp_id); ?>
                     <button type="submit" class="btn btn-danger"><?php echo lang('ui_sq_no'); ?></button>
                 <?php echo form_close(); ?>
+                <?php endif; ?>
+                <button type="button" class="btn btn-info js-sf-add-another" data-dismiss="modal"><?php echo lang('ui_sp_add_another'); ?></button>
                 <a href="<?php echo base_url('oficer/loan_applicationForm/' . $customer->customer_id); ?>" class="btn btn-success"><?php echo lang('ui_sq_yes'); ?></a>
             </div>
         </div>
     </div>
 </div>
 <script>
-document.addEventListener('DOMContentLoaded', function () { $('#sponsorQuestion').appendTo('body').modal('show'); });
+document.addEventListener('DOMContentLoaded', function () {
+    var wrap = document.getElementById('sf-add-wrap');
+    // After a failed "another guarantor" submit go straight to the form.
+    if (!wrap || wrap.style.display === 'none') { $('#sponsorQuestion').appendTo('body').modal('show'); }
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('.js-sf-add-another') : null;
+        if (!b || !wrap) return;
+        wrap.style.display = '';
+        setTimeout(function () { wrap.scrollIntoView({ behavior: 'smooth', block: 'start' }); var f = document.getElementById('sp_name'); if (f) f.focus(); }, 350);
+    });
+});
 </script>
 
 <div class="sf-next">
     <p><?php echo lang('ui_sp_review_hint'); ?></p>
-    <a href="<?php echo base_url('oficer/loan_applicationForm/' . $customer->customer_id); ?>" class="btn btn-success"><?php echo lang('ui_sp_continue'); ?> &rarr;</a>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-info js-sf-add-another">+ <?php echo lang('ui_sp_add_another'); ?></button>
+        <a href="<?php echo base_url('oficer/loan_applicationForm/' . $customer->customer_id); ?>" class="btn btn-success"><?php echo lang('ui_sp_continue'); ?> &rarr;</a>
+    </div>
 </div>
-<?php return; endif; ?>
+<?php endif; ?>
 
+<div id="sf-add-wrap"<?php echo ($sf_count > 0 && !$sf_err && !$this->input->get('add_sponsor')) ? ' style="display:none"' : ''; ?>>
 <div class="sf-card">
-    <h2 class="sf-title"><?php echo lang('ui_sp_register_title'); ?></h2>
+    <h2 class="sf-title"><?php echo lang($sf_count > 0 ? 'ui_sp_register_another' : 'ui_sp_register_title'); ?></h2>
 
     <?php if ($sf_err): ?>
     <div class="sf-errors">
@@ -208,8 +234,10 @@ document.addEventListener('DOMContentLoaded', function () { $('#sponsorQuestion'
 
     <div class="sf-actions">
         <button type="submit" class="btn btn-primary"><?php echo lang('ui_sp_register_btn'); ?></button>
+        <button type="submit" name="add_another" value="1" class="btn btn-outline-primary"><?php echo lang('ui_sp_save_add_another'); ?></button>
     </div>
     <?php echo form_close(); ?>
+</div>
 </div>
 
 <div class="modal fade" id="sponsorCamModal" tabindex="-1" role="dialog" aria-hidden="true" data-backdrop="static">

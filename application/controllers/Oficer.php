@@ -1497,13 +1497,6 @@ public function modify_sponser($sp_id,$customer_id){
       // Keep what the officer typed if we have to send them back.
       $this->session->set_flashdata('sp_old', $text);
 
-      // Only one guarantor per customer (unique key on tbl_sponser.customer_id):
-      // the old one must be deleted before a new one is registered.
-      if ($this->db->where('customer_id', $customer->customer_id)->count_all_results('tbl_sponser') > 0) {
-        $this->session->set_flashdata('error', lang('ui_sp_exists'));
-        return redirect($back);
-      }
-
       // Check every field and report all problems at once (field => message).
       $errors = array();
       $labels = array(
@@ -1525,6 +1518,10 @@ public function modify_sponser($sp_id,$customer_id){
           $errors['sp_phone_no'] = lang('ui_phone_invalid');
         } else {
           $text['sp_phone_no'] = $phone; // stored as 255XXXXXXXXX
+          // A customer may have several guarantors, but not the same one twice.
+          if ($this->db->where('customer_id', $customer->customer_id)->where('sp_phone_no', $phone)->count_all_results('tbl_sponser') > 0) {
+            $errors['sp_phone_no'] = lang('ui_sp_dup_phone');
+          }
         }
       }
       // Files that were valid on an earlier, rejected submit are kept in a
@@ -1606,6 +1603,10 @@ public function modify_sponser($sp_id,$customer_id){
       $this->session->unset_userdata('sp_draft');
       $this->session->unset_userdata('sp_old');
       $this->session->set_flashdata('massage', lang('ui_sp_saved'));
+      if ($this->input->post('add_another')) {
+        // Back to the form for one more (optional) guarantor.
+        return redirect($back.'?add_sponsor=1');
+      }
       // Next step: the loan application form for this customer.
       return redirect('oficer/loan_applicationForm/'.$customer->customer_id);
     }
