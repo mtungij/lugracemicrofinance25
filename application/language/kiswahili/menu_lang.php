@@ -369,6 +369,7 @@ $lang['ui_customers'] = 'Wateja';
 $lang['ui_customers_finished'] = 'Wateja Waliomaliza';
 $lang['ui_customers_overview'] = 'Muhtasari wa Wateja';
 $lang['ui_customers_paid_ahead'] = 'Wateja Waliolipa Mbele';
+$lang['ui_cx_fix_errors'] = 'Tafadhali rekebisha sehemu zilizoonyeshwa hapa chini.';
 $lang['ui_daily_report'] = 'Ripoti ya Siku';
 $lang['ui_dash_all_branches'] = 'Matawi yote';
 $lang['ui_dash_branch'] = 'Badili tawi';

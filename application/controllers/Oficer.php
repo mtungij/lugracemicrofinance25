@@ -980,8 +980,9 @@ return true;
 		$this->form_validation->set_error_delimiters('<div class="text-danger">', '</div>');
 		$text_ok = $this->form_validation->run();
 
-		// Every valid PDF is stored right away (even if something else on the
-		// form is wrong) so the officer never has to pick it again.
+		// The two PDFs are optional. Every valid one is stored right away (even if
+		// something else on the form is wrong) so the officer never picks it again;
+		// a bad file (not a PDF, too big) is reported under its own field.
 		if (!$extra) {
 			$this->db->insert('tbl_sub_customer', ['customer_id' => $customer_id]);
 			$extra = $this->db->get_where('tbl_sub_customer', ['customer_id' => $customer_id])->row();
@@ -989,14 +990,11 @@ return true;
 		$errors = [];
 		foreach (['id_letter_file' => 'ui_id_letter', 'id_card_file' => 'ui_id_card'] as $field => $label) {
 			if (empty($_FILES[$field]['name'])) {
-				if (empty($extra->$field)) {
-					$errors[] = sprintf(lang('ui_file_required'), lang($label));
-				}
-				continue;
+				continue; // not chosen: fine, it can be added later
 			}
 			$saved = $this->upload_customer_pdf($field, $customer_id);
 			if (!$saved['ok']) {
-				$errors[] = lang($label) . ': ' . $saved['error'];
+				$errors[$field] = lang($label) . ': ' . $saved['error'];
 				continue;
 			}
 			$old = (string) $extra->$field;

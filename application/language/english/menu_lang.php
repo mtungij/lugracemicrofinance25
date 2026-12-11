@@ -371,6 +371,7 @@ $lang['ui_customers'] = 'Customers';
 $lang['ui_customers_finished'] = 'Customers Finished';
 $lang['ui_customers_overview'] = 'Customers Overview';
 $lang['ui_customers_paid_ahead'] = 'Customers Paid Ahead';
+$lang['ui_cx_fix_errors'] = 'Please correct the fields marked below.';
 $lang['ui_daily_report'] = 'Daily Report';
 $lang['ui_dash_all_branches'] = 'All branches';
 $lang['ui_dash_branch'] = 'Switch branch';

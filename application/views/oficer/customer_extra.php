@@ -52,10 +52,8 @@ $cust_name = trim("{$customer->f_name} {$customer->m_name} {$customer->l_name}")
                 </div>
             <?php endif; ?>
 
-            <?php if (!empty($upload_errors)): ?>
-                <div class="alert alert-danger">
-                    <?php foreach ($upload_errors as $e): ?><div><?php echo htmlspecialchars($e); ?></div><?php endforeach; ?>
-                </div>
+            <?php if (!empty($upload_errors) || validation_errors()): ?>
+                <div class="alert alert-danger"><?php echo lang('ui_cx_fix_errors'); ?></div>
             <?php endif; ?>
 
             <div class="card cx-card">
@@ -79,11 +77,10 @@ $cust_name = trim("{$customer->f_name} {$customer->m_name} {$customer->l_name}")
                         <?php foreach (['id_letter_file' => 'ui_id_letter', 'id_card_file' => 'ui_id_card'] as $field => $label): ?>
                             <?php $existing = $extra && !empty($extra->$field) ? $extra->$field : null; ?>
                             <div class="col-md-6 form-group mt-3">
-                                <label><span class="req">*</span><?php echo lang($label); ?> (PDF):</label>
+                                <label><?php echo lang($label); ?> (PDF) <span class="cx-hint" style="display:inline">(<?php echo lang('ui_optional'); ?>)</span>:</label>
                                 <div class="cx-file">
                                     <label class="cx-file-btn" for="<?php echo $field; ?>"><?php echo lang('ui_choose_file'); ?></label>
                                     <input type="file" id="<?php echo $field; ?>" name="<?php echo $field; ?>" accept="application/pdf,.pdf"
-                                           <?php echo $existing ? '' : 'required'; ?>
                                            onchange="this.parentNode.querySelector('.cx-file-name').textContent = this.files.length ? this.files[0].name : '<?php echo lang('ui_no_file'); ?>'">
                                     <span class="cx-file-name">
                                         <?php if ($existing): ?>
@@ -93,6 +90,7 @@ $cust_name = trim("{$customer->f_name} {$customer->m_name} {$customer->l_name}")
                                         <?php endif; ?>
                                     </span>
                                 </div>
+                                <?php if (!empty($upload_errors[$field])): ?><div class="text-danger"><?php echo htmlspecialchars($upload_errors[$field]); ?></div><?php endif; ?>
                             </div>
                         <?php endforeach; ?>
                     </div>
