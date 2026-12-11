@@ -1036,7 +1036,22 @@ return true;
 		if (!$customer) {
 			return $fail('Customer not found', 404);
 		}
+		// Server problems get their own message (and a log line) instead of "try again".
+		if (!function_exists('imagecreatefromstring') || !function_exists('imagejpeg')) {
+			log_message('error', 'save_customer_photo: PHP GD extension is missing');
+			return $fail(lang('ui_photo_no_gd'), 500);
+		}
+		$dir = 'assets/upload/';
+		if (!is_dir(FCPATH . $dir)) { @mkdir(FCPATH . $dir, 0775, true); }
+		if (!is_writable(FCPATH . $dir)) {
+			log_message('error', 'save_customer_photo: ' . FCPATH . $dir . ' is not writable by the web server');
+			return $fail(lang('ui_photo_dir'), 500);
+		}
 		$data_url = (string) $this->input->post('image');
+		if ($data_url === '') {
+			// Usually the upload was bigger than PHP's post_max_size.
+			return $fail(lang('ui_photo_empty'));
+		}
 		if (!preg_match('#^data:image/(png|jpe?g|webp);base64,#', $data_url, $m)) {
 			return $fail(lang('ui_photo_invalid'));
 		}
@@ -1054,12 +1069,12 @@ return true;
 		imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
 		imagecopyresampled($out, $img, 0, 0, (int) (($w - $side) / 2), (int) (($h - $side) / 2), $size, $size, $side, $side);
 
-		$dir = 'assets/upload/';
 		$file = $dir . 'passport_' . (int) $customer->customer_id . '_' . bin2hex(random_bytes(6)) . '.jpg';
 		$saved = imagejpeg($out, FCPATH . $file, 88);
 		imagedestroy($img); imagedestroy($out);
 		if (!$saved) {
-			return $fail(lang('ui_photo_save_failed'), 500);
+			log_message('error', 'save_customer_photo: imagejpeg failed for ' . FCPATH . $file);
+			return $fail(lang('ui_photo_dir'), 500);
 		}
 		$this->update_customer_profile($file, (int) $customer->customer_id);
 		$this->output->set_output(json_encode(['ok' => true, 'url' => base_url($file)]));

@@ -127,7 +127,7 @@ $photo = !empty($customer->passport) ? base_url($customer->passport) : '';
     var SAVE_URL = <?php echo json_encode(base_url('oficer/save_customer_photo/' . $cust_id)); ?>;
     var T = <?php echo json_encode([
         'required' => lang('ui_photo_required'), 'saving' => lang('ui_photo_saving'), 'saved' => lang('ui_photo_saved'),
-        'failed' => lang('ui_photo_save_failed'), 'noCamera' => lang('ui_photo_no_camera'),
+        'failed' => lang('ui_photo_save_failed'), 'session' => lang('ui_photo_session'), 'noCamera' => lang('ui_photo_no_camera'),
     ]); ?>;
 
     var isPhone = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
@@ -208,7 +208,13 @@ $photo = !empty($customer->passport) ? base_url($customer->passport) : '';
         setStatus(T.saving);
         var fd = new FormData(); fd.append('image', data);
         fetch(SAVE_URL, { method: 'POST', body: fd, credentials: 'same-origin' })
-            .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+            .then(function (r) {
+                // Not JSON: logged out (redirected to the login page) or a server error page.
+                return r.json().catch(function () {
+                    if (r.redirected || /employee_login/.test(r.url)) { return { ok: false, error: T.session }; }
+                    return { ok: false, error: T.failed + ' (HTTP ' + r.status + ')' };
+                });
+            })
             .then(function (res) {
                 btn.disabled = false;
                 if (!res.ok) { setStatus(res.error || T.failed, 'err'); return; }
