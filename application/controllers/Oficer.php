@@ -1335,7 +1335,8 @@ $company_data = $this->queries->get_companyData($comp_id);
 $blanch_data = $this->queries->get_blanchData($blanch_id);
 $empl_data = $this->queries->get_employee_data($empl_id);
 
-$customer_id = $this->input->post('customer_id');
+// From the search form (POST) or a link (?customer_id=..), e.g. "Finish" after registration.
+$customer_id = (int) ($this->input->post('customer_id') ?: $this->input->get('customer_id'));
 $customer = $this->queries->search_CustomerID($customer_id,$comp_id);
 $sponser = $this->queries->get_sponser($customer_id);
 $sponsers_data = $this->queries->get_sponserCustomer($customer_id);

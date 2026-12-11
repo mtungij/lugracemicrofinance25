@@ -72,7 +72,7 @@ $photo = !empty($customer->passport) ? base_url($customer->passport) : '';
 
             <div class="ph-actions">
                 <a href="<?php echo base_url('oficer/customer_extra/' . $cust_id); ?>" class="btn btn-default">&larr; <?php echo lang('ui_back'); ?></a>
-                <a href="<?php echo base_url('oficer/customer_profile/' . $cust_id); ?>" class="btn btn-primary<?php echo $photo ? '' : ' disabled'; ?>" id="btnFinish" aria-disabled="<?php echo $photo ? 'false' : 'true'; ?>"><?php echo lang('ui_finish'); ?></a>
+                <a href="<?php echo base_url('oficer/search_customer?customer_id=' . (int) $cust_id); ?>" class="btn btn-primary<?php echo $photo ? '' : ' disabled'; ?>" id="btnFinish" aria-disabled="<?php echo $photo ? 'false' : 'true'; ?>"><?php echo lang('ui_finish'); ?></a>
             </div>
         </div>
     </div>
