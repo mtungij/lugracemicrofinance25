@@ -75,7 +75,7 @@ if (!empty($customer->id_card_file)) { $vc_docs[] = array($customer->id_card_fil
 .vc-more div b { color: var(--text, #111827); text-transform: uppercase; }
 </style>
                     <div class="row clearfix" style="margin-bottom:20px;justify-content:space-between;">
-                        <div class="col-xl-5 col-lg-6 col-md-6 col-12 mb-3">
+                        <div class="col-lg-5 col-md-6 col-12 mb-3">
                             <div class="vc-card cu">
                                 <div class="vc-photo"><img src="<?php echo $vc_photo; ?>" alt=""></div>
                                 <h3 class="vc-name"><?php echo html_escape($vc_name); ?></h3>
@@ -94,7 +94,7 @@ if (!empty($customer->id_card_file)) { $vc_docs[] = array($customer->id_card_fil
                                 </div>
                             </div>
                         </div>
-                        <div class="col-xl-5 col-lg-6 col-md-6 col-12 mb-3">
+                        <div class="col-lg-5 col-md-6 col-12 mb-3">
                             <div class="vc-card sp">
                                 <?php if ($vc_sp): ?>
                                 <div class="vc-photo"><img src="<?php echo !empty($vc_sp->sp_passport) ? base_url($vc_sp->sp_passport) : base_url('assets/img/male.jpeg'); ?>" alt=""></div>
