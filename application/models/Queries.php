@@ -8836,6 +8836,44 @@ public function get_total_zidi_today($comp_id) {
 	// Due dates follow the loan cycle: daily (day = 1), weekly (7) or monthly
 	// (28-31: same day each calendar month), counted from the day the loan was taken.
 	// Null when the loan has not been given out yet.
+	// Repayment plan for a loan that is not given yet ("if approved and given
+	// today"). Same interest formulas as Admin::disburse; the first repayment is
+	// one period after $start. Returns totals + rows (no, date, due, paid_sum, balance).
+	public function loan_preview_schedule($amount, $rate, $pct, $step, $count, $start = null)
+	{
+		$amount = max(0, (float) $amount); $pct = (float) $pct;
+		$step = max(1, (int) $step); $count = max(1, (int) $count);
+		$start = $start ? $start : date('Y-m-d');
+		$end = $step * $count;
+		if ($rate === 'FLAT RATE') {
+			$interest = $pct / 100 * $amount * floor($end / 30);
+			$total = $amount + $interest; $each = $total / $count;
+		} elseif ($rate === 'REDUCING') {
+			$m = $end / (int) date('t'); $r = $pct / 1200;
+			$each = $r > 0 ? $r * $amount * pow(1 + $r, $m) / (pow(1 + $r, $m) - 1) : $amount / $m;
+			$total = $each * $m; $interest = $total - $amount;
+		} else {
+			$interest = $pct / 100 * $amount;
+			$total = $amount + $interest; $each = $total / $count;
+		}
+		$monthly = $step >= 28 && $step <= 31;
+		$base = new DateTime($start);
+		$rows = array(); $paid = 0.0;
+		for ($i = 1; $i <= $count; $i++) {
+			if ($monthly) {
+				$d = new DateTime($base->format('Y-m-01'));
+				$d->modify('+' . $i . ' month');
+				$date = $d->format('Y-m-') . str_pad(min((int) $base->format('j'), (int) $d->format('t')), 2, '0', STR_PAD_LEFT);
+			} else {
+				$date = date('Y-m-d', strtotime($start . ' +' . ($i * $step) . ' days'));
+			}
+			$due = $i < $count ? $each : max(0, $total - $each * ($count - 1));
+			$paid += $due;
+			$rows[] = array('no' => $i, 'date' => $date, 'due' => $due, 'paid_sum' => $paid, 'balance' => max(0, $total - $paid));
+		}
+		return array('amount' => $amount, 'interest' => $interest, 'total' => $total, 'each' => $each, 'start' => $start, 'rows' => $rows);
+	}
+
 	public function loan_schedule_data($loan)
 	{
 		$out = $this->db->order_by('out_id', 'DESC')->get_where('tbl_outstand', array('loan_id' => $loan->loan_id))->row();

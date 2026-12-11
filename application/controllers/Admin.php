@@ -2581,10 +2581,91 @@ $this->load->view('admin/search_customer',['customer'=>$customer,'sponser'=>$spo
     	$this->load->view('admin/personal_pandingloan',['personal'=>$personal]);
     }
 
+    // Loan terms the admin may change on the application form before approving:
+    // category, repayment cycle (day), number of repayments and amount.
+    // Returns [terms, errors]; terms has loan, category, day, session, amount.
+    private function approve_terms($loan, $in){
+      $errors = array();
+      $comp_id = (int) $this->session->userdata('comp_id');
+      $cat_id = isset($in['category_id']) && $in['category_id'] !== '' ? (int) $in['category_id'] : (int) $loan->category_id;
+      $cat = $this->db->get_where('tbl_loan_category', array('category_id' => $cat_id, 'comp_id' => $comp_id))->row();
+      if (!$cat) {
+        $errors[] = lang('ui_af_err_category');
+      }
+      $day = isset($in['day']) ? (int) $in['day'] : (int) $loan->day;
+      if ($day === 30 && (int) $loan->day >= 28 && (int) $loan->day <= 31) {
+        $day = (int) $loan->day; // monthly stays as it was saved
+      }
+      if (!in_array($day, array(1, 7, 28, 29, 30, 31), true)) {
+        $errors[] = lang('ui_af_err_cycle');
+      }
+      $session = isset($in['session']) ? (int) $in['session'] : (int) $loan->session;
+      if ($session < 1 || $session > 1000) {
+        $errors[] = lang('ui_af_err_sessions');
+      }
+      $amount = isset($in['how_loan']) ? (float) str_replace(',', '', (string) $in['how_loan']) : (float) $loan->how_loan;
+      if ($amount <= 0) {
+        $errors[] = lang('ui_af_err_amount');
+      } elseif ($cat && ((float) $cat->loan_price > 0 && $amount < (float) $cat->loan_price || (float) $cat->loan_perday > 0 && $amount > (float) $cat->loan_perday)) {
+        $errors[] = sprintf(lang('ui_af_err_range'), number_format((float) $cat->loan_price), number_format((float) $cat->loan_perday));
+      }
+      return array(array('loan' => $loan, 'category' => $cat, 'day' => $day, 'session' => $session, 'amount' => $amount), $errors);
+    }
+
+    // PDF of the repayment plan shown in the calendar on view_Dataloan (GET).
+    public function loan_calendar_pdf($loan_id){
+      $this->load->model('queries');
+      $this->load->helper('pdf');
+      $comp_id = (int) $this->session->userdata('comp_id');
+      $loan = $this->db->get_where('tbl_loans', array('loan_id' => (int) $loan_id, 'comp_id' => $comp_id))->row();
+      if (!$loan) {
+        show_404();
+      }
+      list($t, $errors) = $this->approve_terms($loan, (array) $this->input->get());
+      if ($errors) {
+        $this->session->set_flashdata('error', implode('<br>', array_map('html_escape', $errors)));
+        return redirect('admin/view_Dataloan/' . (int) $loan->customer_id . '/' . $comp_id);
+      }
+      $plan = $this->queries->loan_preview_schedule($t['amount'], (string) $loan->rate, $t['category']->interest_formular, $t['day'], $t['session']);
+      $customer = $this->db->get_where('tbl_customer', array('customer_id' => (int) $loan->customer_id))->row();
+      $names = array(lang('ui_af_d_sun'), lang('ui_af_d_mon'), lang('ui_af_d_tue'), lang('ui_af_d_wed'), lang('ui_af_d_thu'), lang('ui_af_d_fri'), lang('ui_af_d_sat'));
+      $rows = array();
+      foreach ($plan['rows'] as $r) {
+        $rows[] = array($r['no'] . '.', $r['date'], $names[(int) date('w', strtotime($r['date']))], number_format($r['due']), number_format($r['paid_sum']), number_format($r['balance']));
+      }
+      $rows[] = array('TOTAL', '', '', number_format($plan['total']), '', '');
+      $title = lang('ui_af_cal_title') . ' - ' . trim($customer->f_name . ' ' . $customer->m_name . ' ' . $customer->l_name)
+        . ' | ' . lang('ui_af_sum_loan') . ': ' . number_format($plan['amount']) . ' | ' . lang('ui_af_interest') . ': ' . number_format($plan['interest'])
+        . ' | ' . lang('ui_af_total') . ': ' . number_format($plan['total']) . ' | ' . $t['category']->loan_name;
+      pdf_table_download($this->queries->get_companyData($comp_id), $title,
+        array(lang('ui_af_no'), lang('ui_af_due_date'), lang('ui_af_dayname'), lang('ui_af_due'), lang('ui_af_paid_sum'), lang('ui_af_balance')),
+        $rows, 'loan_calendar_' . (int) $loan->loan_id . '.pdf');
+    }
+
     public function aprove_loan($loan_id){
     	$this->load->helper('string');
       $this->load->model('queries');
       $comp_id = $this->session->userdata('comp_id');
+      // Only a pending loan of this company; save any changed terms first.
+      $pending = $this->db->get_where('tbl_loans', array('loan_id' => (int) $loan_id, 'comp_id' => (int) $comp_id))->row();
+      if (!$pending || $this->input->method() !== 'post') {
+        show_404();
+      }
+      if ($pending->loan_status !== 'open') {
+        $this->session->set_flashdata('error', lang('ui_af_err_not_open'));
+        return redirect('admin/view_Dataloan/' . (int) $pending->customer_id . '/' . (int) $comp_id);
+      }
+      list($terms, $term_errors) = $this->approve_terms($pending, (array) $this->input->post());
+      if ($term_errors) {
+        $this->session->set_flashdata('error', implode('<br>', array_map('html_escape', $term_errors)));
+        return redirect('admin/view_Dataloan/' . (int) $pending->customer_id . '/' . (int) $comp_id);
+      }
+      $this->db->where('loan_id', (int) $pending->loan_id)->update('tbl_loans', array(
+        'category_id' => (int) $terms['category']->category_id,
+        'day'         => $terms['day'],
+        'session'     => $terms['session'],
+        'how_loan'    => $terms['amount'], // disburse() calculates interest from how_loan
+      ));
       $compdata = $this->queries->get_companyData($comp_id);
       //   echo "<pre>";
       // print_r($compdata);

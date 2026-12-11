@@ -287,50 +287,88 @@ if (!empty($customer->id_card_file)) { $vc_docs[] = array($customer->id_card_fil
 <?php
 $af = $loan_form;
 $af_step = (int) $af->day;
-$af_cycle = $af_step === 1 ? 'ui_af_daily' : ($af_step === 7 ? 'ui_af_weekly' : ($af_step >= 28 && $af_step <= 31 ? 'ui_af_monthly' : ''));
+$af_monthly = $af_step >= 28 && $af_step <= 31;
 $af_rate_key = array('SIMPLE' => 'ui_af_rate_simple', 'FLAT RATE' => 'ui_af_rate_flat', 'REDUCING' => 'ui_af_rate_reducing');
 $af_rate = isset($af_rate_key[$af->rate]) ? lang($af_rate_key[$af->rate]) : $af->rate;
 $af_business = '';
 foreach (array('bussiness_type', 'business_place') as $k) { if ($af_business === '' && !empty($customer->$k)) { $af_business = $customer->$k; } }
 $af_officer = !empty($af->empl_id) ? $this->db->select('empl_name')->get_where('tbl_employee', array('empl_id' => (int) $af->empl_id, 'comp_id' => (int) $af->comp_id))->row() : null;
 $af_officer = $af_officer ? $af_officer->empl_name : lang('ui_af_admin');
-$af_open = in_array($af->loan_status, array('open'), true);
+$af_open = $af->loan_status === 'open';
+$af_ro = $af_open ? '' : ' disabled';
+$af_cats = $this->db->order_by('loan_name')->get_where('tbl_loan_category', array('comp_id' => (int) $af->comp_id))->result();
+$af_catmap = array();
+foreach ($af_cats as $c) {
+    $af_catmap[$c->category_id] = array('pct' => (float) $c->interest_formular, 'min' => (float) $c->loan_price, 'max' => (float) $c->loan_perday);
+}
+$af_pct = function ($v) { return rtrim(rtrim(number_format((float) $v, 2), '0'), '.'); };
+$af_days = array(lang('ui_af_d_sun'), lang('ui_af_d_mon'), lang('ui_af_d_tue'), lang('ui_af_d_wed'), lang('ui_af_d_thu'), lang('ui_af_d_fri'), lang('ui_af_d_sat'));
 ?>
 <style>
 .af-card { background: var(--surface, #fff); border: 1px solid var(--border, #e5e7eb); border-radius: 12px; overflow: hidden; margin-bottom: 24px; }
 .af-head { background: var(--primary-grad, #0891b2); color: #fff; padding: 14px 24px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; font-size: 1.05rem; }
 .af-body { padding: 22px 18px 10px; }
 .af-body label { font-weight: 600; color: var(--text, #111827); margin-bottom: 8px; display: block; }
-.af-body .af-in { height: 46px; border: 1px solid var(--border, #e5e7eb); border-radius: 8px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; background: var(--surface, #fff); color: var(--text, #111827); width: 100%; font-size: 15px; }
+.af-body .af-in { height: 46px; border: 1px solid var(--border, #e5e7eb); border-radius: 8px; padding: 0 16px; display: flex; align-items: center; background: var(--surface, #fff); color: var(--text, #111827); width: 100%; font-size: 15px; }
 .af-body .af-in.ok { border-color: #10b981; }
-.af-body input.af-in { display: block; outline: none; }
-.af-body input.af-in:focus { box-shadow: 0 0 0 3px rgba(16,185,129,.2); }
+.af-body input.af-in, .af-body select.af-in { display: block; outline: none; }
+.af-body .af-in:focus { box-shadow: 0 0 0 3px rgba(16,185,129,.2); }
 .af-hint { color: var(--muted, #6b7280); font-size: .8rem; margin-top: 5px; }
+.af-hint.bad { color: #dc2626; }
 .af-officer { display: flex; align-items: center; gap: 14px; background: var(--surface-2, #f9fafb); border: 1px solid var(--border, #e5e7eb); border-radius: 8px; padding: 10px 16px; color: var(--text, #111827); font-weight: 500; }
-.af-officer .av { width: 62px; height: 62px; border-radius: 50%; border: 2px solid #0891b2; padding: 2px; flex: 0 0 62px; display: flex; align-items: center; justify-content: center; background: var(--surface, #fff); font-weight: 800; color: #0891b2; font-size: 1.3rem; }
+.af-officer .av { width: 62px; height: 62px; border-radius: 50%; border: 2px solid #0891b2; flex: 0 0 62px; display: flex; align-items: center; justify-content: center; background: var(--surface, #fff); font-weight: 800; color: #0891b2; font-size: 1.3rem; }
 .af-cal { display: inline-flex; align-items: center; gap: 14px; background: rgba(8,145,178,.07); border: 1px solid rgba(8,145,178,.35); border-radius: 12px; padding: 12px 18px; cursor: pointer; text-align: left; color: var(--text, #111827); margin: 6px 0 16px; }
 .af-cal .ic { width: 40px; height: 40px; border-radius: 8px; background: #0891b2; color: #fff; display: flex; align-items: center; justify-content: center; }
 .af-cal b { color: #0e7490; display: block; }
 .af-cal small { color: var(--text-2, #4b5563); }
 .af-actions { border-top: 1px solid var(--border, #e5e7eb); padding: 18px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .af-actions .btn { min-width: 140px; font-weight: 600; }
-.af-sum { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
-.af-sum div { flex: 1 1 140px; background: var(--surface-2, #f9fafb); border: 1px solid var(--border, #e5e7eb); border-radius: 8px; padding: 10px 12px; color: var(--text-2, #4b5563); font-size: .85rem; }
-.af-sum b { display: block; color: var(--text, #111827); font-size: 1.05rem; }
-#afCalModal .modal-content { background: var(--surface, #fff); color: var(--text, #111827); }
-#afCalModal table td, #afCalModal table th { color: var(--text, #111827); border-color: var(--border, #e5e7eb); }
+/* calendar modal */
+#afCalModal .modal-dialog { max-width: 900px; }
+#afCalModal .modal-content { background: var(--surface, #fff); color: var(--text, #111827); border: 0; border-radius: 16px; overflow: hidden; }
+#afCalModal .kc-top { padding: 20px 24px 14px; position: relative; }
+#afCalModal .kc-title { color: #0e7490; font-weight: 800; letter-spacing: 3px; font-size: .85rem; text-transform: uppercase; }
+#afCalModal .kc-sub { color: var(--text-2, #4b5563); margin-top: 2px; }
+#afCalModal .kc-x { position: absolute; top: 16px; right: 18px; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--surface-2, #f3f4f6); color: var(--text, #111827); font-size: 18px; line-height: 1; }
+#afCalModal .kc-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px; }
+#afCalModal .kc-tile { border: 1px solid var(--border, #e5e7eb); border-radius: 10px; padding: 12px 14px; }
+#afCalModal .kc-tile span { display: block; font-size: .72rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--text-2, #4b5563); }
+#afCalModal .kc-tile b { display: block; font-size: 1.2rem; margin-top: 4px; color: var(--text, #111827); }
+#afCalModal .kc-tile.t { background: rgba(8,145,178,.08); border-color: rgba(8,145,178,.3); }
+#afCalModal .kc-tile.t span, #afCalModal .kc-tile.t b { color: #0e7490; }
+#afCalModal .kc-tile.g { background: rgba(16,185,129,.08); border-color: rgba(16,185,129,.3); }
+#afCalModal .kc-tile.g span, #afCalModal .kc-tile.g b { color: #047857; }
+#afCalModal .kc-dates { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+#afCalModal .kc-dates span { display: block; font-size: .72rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--text-2, #4b5563); }
+#afCalModal .kc-dates b { color: var(--text, #111827); }
+#afCalModal .kc-scroll { max-height: 55vh; overflow: auto; }
+#afCalModal table { width: 100%; margin: 0; border-collapse: collapse; }
+#afCalModal thead th { position: sticky; top: 0; background: #0891b2; color: #fff; font-size: .75rem; letter-spacing: 1px; text-transform: uppercase; padding: 12px 16px; font-weight: 700; }
+#afCalModal td { padding: 11px 16px; border-bottom: 1px solid var(--border, #e5e7eb); color: var(--text, #111827); }
+#afCalModal .r { text-align: right; }
+#afCalModal td.paid { color: #059669; }
+#afCalModal td.bal { font-weight: 700; }
+#afCalModal tr.sun td { background: rgba(239,68,68,.08); }
+#afCalModal tfoot td { background: var(--surface-2, #f9fafb); font-weight: 800; }
+#afCalModal .kc-note { padding: 12px 24px; color: var(--text-2, #4b5563); font-size: .8rem; border-top: 1px solid var(--border, #e5e7eb); }
+#afCalModal .kc-foot { padding: 14px 24px; border-top: 1px solid var(--border, #e5e7eb); display: flex; justify-content: flex-end; gap: 10px; }
+@media (max-width: 767px) { #afCalModal .kc-tiles, #afCalModal .kc-dates { grid-template-columns: repeat(2, 1fr); } }
 </style>
                 <div class="col-md-12">
                     <div class="af-card">
                         <div class="af-head"><?php echo lang('ui_af_title'); ?></div>
-            <?php echo form_open("admin/aprove_loan/{$af->loan_id}"); ?>
+            <?php echo form_open("admin/aprove_loan/{$af->loan_id}", array('id' => 'afForm')); ?>
                         <input type="hidden" name="penat_status" value="YES">
                         <div class="af-body">
                             <div class="row">
                                 <div class="col-lg-4 col-md-6 form-group">
-                                    <label>* <?php echo lang('ui_af_category'); ?>:</label>
-                                    <div class="af-in ok"><span><?php echo html_escape($af->loan_name); ?></span></div>
-                                    <div class="af-hint"><?php echo html_escape(sprintf(lang('ui_af_cat_hint'), rtrim(rtrim(number_format((float) $af->interest_formular, 2), '0'), '.'), $af_rate, number_format((float) $af->loan_price), number_format((float) $af->loan_perday))); ?></div>
+                                    <label for="afCat">* <?php echo lang('ui_af_category'); ?>:</label>
+                                    <select id="afCat" name="category_id" class="af-in ok"<?php echo $af_ro; ?>>
+                                        <?php foreach ($af_cats as $c): ?>
+                                        <option value="<?php echo (int) $c->category_id; ?>"<?php echo (int) $c->category_id === (int) $af->category_id ? ' selected' : ''; ?>><?php echo html_escape($c->loan_name); ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <div class="af-hint" id="afCatHint"></div>
                                 </div>
                                 <div class="col-lg-4 col-md-6 form-group">
                                     <label>* <?php echo lang('ui_af_applied'); ?>:</label>
@@ -338,26 +376,31 @@ $af_open = in_array($af->loan_status, array('open'), true);
                                 </div>
                                 <div class="col-lg-4 col-md-6 form-group">
                                     <label for="afAmount">* <?php echo lang('ui_af_approved'); ?>:</label>
-                                    <input type="number" min="1" step="any" id="afAmount" name="how_loan" class="af-in ok" value="<?php echo html_escape($af->how_loan); ?>" required<?php echo $af_open ? '' : ' readonly'; ?>>
+                                    <input type="number" min="1" step="any" id="afAmount" name="how_loan" class="af-in ok" value="<?php echo html_escape($af->how_loan); ?>" required<?php echo $af_ro; ?>>
+                                    <div class="af-hint bad" id="afAmountHint"></div>
                                 </div>
                                 <div class="col-lg-4 col-md-6 form-group">
-                                    <label>* <?php echo lang('ui_af_cycle'); ?>:</label>
-                                    <div class="af-in ok"><?php echo $af_cycle ? lang($af_cycle) : sprintf(lang('ui_af_every_days'), $af_step); ?></div>
+                                    <label for="afDay">* <?php echo lang('ui_af_cycle'); ?>:</label>
+                                    <select id="afDay" name="day" class="af-in ok"<?php echo $af_ro; ?>>
+                                        <option value="1"<?php echo $af_step === 1 ? ' selected' : ''; ?>><?php echo lang('ui_af_daily'); ?></option>
+                                        <option value="7"<?php echo $af_step === 7 ? ' selected' : ''; ?>><?php echo lang('ui_af_weekly'); ?></option>
+                                        <option value="30"<?php echo $af_monthly ? ' selected' : ''; ?>><?php echo lang('ui_af_monthly'); ?></option>
+                                    </select>
                                 </div>
                                 <div class="col-lg-4 col-md-6 form-group">
-                                    <label>* <?php echo lang('ui_af_sessions'); ?>:</label>
-                                    <div class="af-in ok"><?php echo (int) $af->session; ?></div>
+                                    <label for="afSessions">* <?php echo lang('ui_af_sessions'); ?>:</label>
+                                    <input type="number" min="1" max="1000" step="1" id="afSessions" name="session" class="af-in ok" value="<?php echo (int) $af->session; ?>" required<?php echo $af_ro; ?>>
                                 </div>
                                 <div class="col-lg-4 col-md-6 form-group">
-                                    <label>* <?php echo lang('ui_af_business'); ?>:</label>
+                                    <label><?php echo lang('ui_af_business'); ?>:</label>
                                     <div class="af-in"><?php echo html_escape($af_business !== '' ? $af_business : '-'); ?></div>
                                 </div>
                                 <div class="col-lg-4 col-md-6 form-group">
-                                    <label>* <?php echo lang('ui_af_date'); ?>:</label>
+                                    <label><?php echo lang('ui_af_date'); ?>:</label>
                                     <div class="af-in"><?php echo html_escape($af->loan_day); ?></div>
                                 </div>
                                 <div class="col-lg-4 col-md-6 form-group">
-                                    <label>* <?php echo lang('ui_af_officer'); ?>:</label>
+                                    <label><?php echo lang('ui_af_officer'); ?>:</label>
                                     <div class="af-officer"><span class="av"><?php echo html_escape(strtoupper(substr(trim($af_officer), 0, 1))); ?></span><?php echo html_escape($af_officer); ?></div>
                                 </div>
                                 <div class="col-lg-4 col-md-6 form-group">
@@ -383,71 +426,99 @@ $af_open = in_array($af->loan_status, array('open'), true);
                 </div>
 
 <div class="modal fade" id="afCalModal" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
+    <div class="modal-dialog modal-dialog-centered" role="document">
         <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title"><?php echo lang('ui_af_cal_btn'); ?></h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">&times;</button>
+            <div class="kc-top">
+                <div class="kc-title"><?php echo lang('ui_af_cal_title'); ?></div>
+                <div class="kc-sub"><?php echo lang('ui_af_cal_sub'); ?></div>
+                <button type="button" class="kc-x" data-dismiss="modal" aria-label="Close">&times;</button>
+                <div class="kc-tiles">
+                    <div class="kc-tile"><span><?php echo lang('ui_af_sum_loan'); ?></span><b id="kcLoan"></b></div>
+                    <div class="kc-tile"><span><?php echo lang('ui_af_interest'); ?></span><b id="kcInt"></b></div>
+                    <div class="kc-tile t"><span><?php echo lang('ui_af_total'); ?></span><b id="kcTotal"></b></div>
+                    <div class="kc-tile g"><span><?php echo lang('ui_af_each'); ?></span><b id="kcEach"></b></div>
+                </div>
+                <div class="kc-dates">
+                    <div><span><?php echo lang('ui_af_approve_date'); ?></span><b id="kcStart"></b></div>
+                    <div><span><?php echo lang('ui_af_first_due'); ?></span><b id="kcFirst"></b></div>
+                    <div><span><?php echo lang('ui_af_last_due'); ?></span><b id="kcLast"></b></div>
+                </div>
             </div>
-            <div class="modal-body">
-                <div class="af-sum">
-                    <div><?php echo lang('ui_af_approved'); ?><b id="afSumAmount"></b></div>
-                    <div><?php echo lang('ui_af_interest'); ?><b id="afSumInt"></b></div>
-                    <div><?php echo lang('ui_af_total'); ?><b id="afSumTotal"></b></div>
-                    <div><?php echo lang('ui_af_each'); ?><b id="afSumEach"></b></div>
-                </div>
-                <div class="af-hint" style="margin-bottom:10px;"><?php echo lang('ui_af_cal_note'); ?></div>
-                <div class="table-responsive">
-                    <table class="table table-sm">
-                        <thead><tr><th>#</th><th><?php echo lang('ui_af_due_date'); ?></th><th style="text-align:right;"><?php echo lang('ui_af_due'); ?></th><th style="text-align:right;"><?php echo lang('ui_af_balance'); ?></th></tr></thead>
-                        <tbody id="afCalRows"></tbody>
-                    </table>
-                </div>
+            <div class="kc-scroll">
+                <table>
+                    <thead><tr><th><?php echo lang('ui_af_no'); ?></th><th><?php echo lang('ui_af_due_date'); ?></th><th><?php echo lang('ui_af_dayname'); ?></th><th class="r"><?php echo lang('ui_af_due'); ?></th><th class="r"><?php echo lang('ui_af_paid_sum'); ?></th><th class="r"><?php echo lang('ui_af_balance'); ?></th></tr></thead>
+                    <tbody id="kcRows"></tbody>
+                    <tfoot><tr><td colspan="3" class="r"><?php echo lang('ui_af_sum'); ?></td><td class="r" id="kcFootTotal"></td><td colspan="2"></td></tr></tfoot>
+                </table>
+            </div>
+            <div class="kc-note"><?php echo lang('ui_af_cal_note'); ?></div>
+            <div class="kc-foot">
+                <button type="button" class="btn btn-default" data-dismiss="modal"><?php echo lang('ui_af_cancel'); ?></button>
+                <a href="#" id="kcPdf" class="btn btn-success" target="_blank" rel="noopener"><i class="fa fa-download"></i> <?php echo lang('ui_af_pdf'); ?></a>
             </div>
         </div>
     </div>
 </div>
 <script>
-// Same formulas as Admin::disburse (SIMPLE / FLAT RATE / REDUCING), starting today.
+// Same formulas as Admin::disburse and Queries::loan_preview_schedule (given today).
 (function () {
-    var cfg = <?php echo json_encode(array('rate' => (string) $af->rate, 'pct' => (float) $af->interest_formular, 'step' => max(1, $af_step), 'count' => max(1, (int) $af->session))); ?>;
-    var days = ['<?php echo implode("','", array_map('addslashes', array(lang('ui_af_sun'), lang('ui_af_mon'), lang('ui_af_tue'), lang('ui_af_wed'), lang('ui_af_thu'), lang('ui_af_fri'), lang('ui_af_sat')))); ?>'];
+    var cfg = <?php echo json_encode(array('rate' => (string) $af->rate, 'rateLabel' => $af_rate, 'cats' => $af_catmap, 'days' => $af_days,
+        'pdf' => base_url('admin/loan_calendar_pdf/' . (int) $af->loan_id),
+        'hint' => lang('ui_af_cat_hint'), 'range' => lang('ui_af_err_range'))); ?>;
+    var $id = function (x) { return document.getElementById(x); };
     function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
     function pad(n) { return (n < 10 ? '0' : '') + n; }
+    function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+    function pct(v) { return (Math.round(v * 100) / 100).toString(); }
+    function cat() { return cfg.cats[$id('afCat').value] || { pct: 0, min: 0, max: 0 }; }
+    function checks() {
+        var c = cat(), a = parseFloat($id('afAmount').value) || 0;
+        $id('afCatHint').textContent = cfg.hint.replace('%s%%', pct(c.pct) + '%').replace('%s', cfg.rateLabel).replace('%s', fmt(c.min)).replace('%s', fmt(c.max));
+        var bad = (c.min > 0 && a < c.min) || (c.max > 0 && a > c.max);
+        $id('afAmountHint').textContent = bad ? cfg.range.replace('%s', fmt(c.min)).replace('%s', fmt(c.max)) : '';
+    }
     function build() {
-        var a = parseFloat(document.getElementById('afAmount').value) || 0;
-        var total, each, interest, end = cfg.step * cfg.count;
+        var a = parseFloat($id('afAmount').value) || 0, p = cat().pct;
+        var step = parseInt($id('afDay').value, 10) || 1, count = Math.max(1, parseInt($id('afSessions').value, 10) || 1);
+        var total, each, interest, end = step * count, now = new Date();
         if (cfg.rate === 'FLAT RATE') {
-            interest = cfg.pct / 100 * a * Math.floor(end / 30); total = a + interest; each = total / cfg.count;
+            interest = p / 100 * a * Math.floor(end / 30); total = a + interest; each = total / count;
         } else if (cfg.rate === 'REDUCING') {
-            var now = new Date(), dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-            var m = end / dim, r = cfg.pct / 1200;
+            var dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), m = end / dim, r = p / 1200;
             each = r > 0 ? r * a * Math.pow(1 + r, m) / (Math.pow(1 + r, m) - 1) : a / m;
             total = each * m; interest = total - a;
         } else {
-            interest = cfg.pct / 100 * a; total = a + interest; each = total / cfg.count;
+            interest = p / 100 * a; total = a + interest; each = total / count;
         }
-        document.getElementById('afSumAmount').textContent = fmt(a);
-        document.getElementById('afSumInt').textContent = fmt(interest);
-        document.getElementById('afSumTotal').textContent = fmt(total);
-        document.getElementById('afSumEach').textContent = fmt(each);
-        var start = new Date(), html = '', bal = total, monthly = cfg.step >= 28 && cfg.step <= 31;
-        for (var i = 1; i <= cfg.count; i++) {
+        $id('kcLoan').textContent = fmt(a); $id('kcInt').textContent = fmt(interest);
+        $id('kcTotal').textContent = fmt(total); $id('kcEach').textContent = fmt(each);
+        $id('kcFootTotal').textContent = fmt(total);
+        $id('kcStart').textContent = ymd(now) + ' (' + cfg.days[now.getDay()] + ')';
+        var html = '', paid = 0, first = null, last = null, monthly = step >= 28 && step <= 31;
+        for (var i = 1; i <= count; i++) {
             var d;
             if (monthly) {
-                d = new Date(start.getFullYear(), start.getMonth() + i, 1);
-                var last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-                d.setDate(Math.min(start.getDate(), last));
+                d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+                d.setDate(Math.min(now.getDate(), new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
             } else {
-                d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i * cfg.step);
+                d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i * step);
             }
-            var due = i < cfg.count ? each : Math.max(0, total - each * (cfg.count - 1));
-            bal = Math.max(0, bal - due);
-            html += '<tr><td>' + i + '</td><td>' + days[d.getDay()] + ', ' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '</td><td style="text-align:right;">' + fmt(due) + '</td><td style="text-align:right;">' + fmt(bal) + '</td></tr>';
+            if (!first) { first = d; } last = d;
+            var due = i < count ? each : Math.max(0, total - each * (count - 1));
+            paid += due;
+            html += '<tr' + (d.getDay() === 0 ? ' class="sun"' : '') + '><td>' + i + '.</td><td>' + ymd(d) + '</td><td>' + cfg.days[d.getDay()] +
+                '</td><td class="r">' + fmt(due) + '</td><td class="r paid">' + fmt(paid) + '</td><td class="r bal">' + fmt(Math.max(0, total - paid)) + '</td></tr>';
         }
-        document.getElementById('afCalRows').innerHTML = html;
+        $id('kcRows').innerHTML = html;
+        $id('kcFirst').textContent = ymd(first) + ' (' + cfg.days[first.getDay()] + ')';
+        $id('kcLast').textContent = ymd(last) + ' (' + cfg.days[last.getDay()] + ')';
+        $id('kcPdf').href = cfg.pdf + '?category_id=' + encodeURIComponent($id('afCat').value) + '&day=' + step + '&session=' + count + '&how_loan=' + encodeURIComponent(a);
     }
-    document.addEventListener('DOMContentLoaded', function () { $('#afCalModal').appendTo('body').on('show.bs.modal', build); });
+    document.addEventListener('DOMContentLoaded', function () {
+        $('#afCalModal').appendTo('body').on('show.bs.modal', build);
+        ['afCat', 'afAmount'].forEach(function (x) { $id(x).addEventListener('input', checks); $id(x).addEventListener('change', checks); });
+        checks();
+    });
 })();
 </script>
 
