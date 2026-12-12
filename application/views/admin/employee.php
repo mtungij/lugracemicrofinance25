@@ -235,7 +235,11 @@ $sel = function ($k, $v) use ($o) { return (string) $o($k) === (string) $v ? ' s
     syncPw();
     if (!f.checkValidity()) { ev.preventDefault(); f.reportValidity(); return; }
     if (zone && !zone.hidden && zoneCount() < 2) { ev.preventDefault(); alert(<?php echo json_encode(lang('ui_zone_err_min')); ?>); zone.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-    if (!box.hidden && !anyAccess()) { ev.preventDefault(); alert(<?php echo json_encode(lang('ui_perm_err_none')); ?>); box.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    if (!box.hidden && !anyAccess()) { ev.preventDefault(); alert(<?php echo json_encode(lang('ui_perm_err_none')); ?>); box.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    // Saving: block a second click so the employee is registered once.
+    if (f.dataset.sent) { ev.preventDefault(); return; }
+    f.dataset.sent = '1';
+    var btn = f.querySelector('button[type=submit]'); if (btn) { btn.disabled = true; }
   });
 })();
 </script>

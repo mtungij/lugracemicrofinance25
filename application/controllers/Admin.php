@@ -925,6 +925,27 @@ $sqldata="UPDATE `tbl_ac_company` SET `comp_balance`= '$total_remain' WHERE  `tr
 			}
 			if (isset($data['blanch_id']) && !$this->db->where(array('blanch_id' => (int) $data['blanch_id'], 'comp_id' => $comp_id))->count_all_results('tbl_blanch')) { show_error(lang('ui_emp_err_branch'), 400); }
 			if (isset($data['daily_allowance']) && $data['daily_allowance'] === '') { $data['daily_allowance'] = null; }
+			// Same rules as create_employee: a phone number belongs to one employee,
+			// a username to one employee of the company.
+			$dup = array();
+			if (isset($data['empl_no'])) {
+				$phone = tz_phone_normalize($data['empl_no']);
+				if (!$phone) {
+					$dup[] = lang('ui_phone_invalid');
+				} else {
+					$data['empl_no'] = '0' . substr($phone, 3);
+					if ($this->db->where('empl_id !=', (int) $empl_id)->where_in('empl_no', array($data['empl_no'], $phone, '+' . $phone, substr($phone, 3)))->count_all_results('tbl_employee')) {
+						$dup[] = lang('ui_emp_err_phone_taken');
+					}
+				}
+			}
+			if (isset($data['username']) && $this->db->where(array('comp_id' => $comp_id, 'username' => $data['username'], 'empl_id !=' => (int) $empl_id))->count_all_results('tbl_employee')) {
+				$dup[] = lang('ui_emp_err_username_taken');
+			}
+			if ($dup) {
+				$this->session->set_flashdata('error', implode('<br>', array_map('html_escape', $dup)));
+				return redirect('admin/all_employee');
+			}
 			$this->load->model('queries');
 			if ($this->queries->update_employee($empl_id,$data)) {
 				// A zone manager always supervises their own branch.
