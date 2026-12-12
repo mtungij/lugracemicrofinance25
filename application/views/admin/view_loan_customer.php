@@ -414,6 +414,16 @@ $af_days = array(lang('ui_af_d_sun'), lang('ui_af_d_mon'), lang('ui_af_d_tue'), 
                                 <span>&rsaquo;</span>
                             </button>
                         </div>
+                        <?php if (!$af_open):
+                            // Why there is no Approve / Reject: the loan is past the approval step.
+                            $af_state = array('aproved' => 'ui_af_st_aproved', 'disbarsed' => 'ui_af_st_disbarsed', 'withdrawal' => 'ui_af_st_running',
+                                'out' => 'ui_af_st_running', 'done' => 'ui_af_st_done', 'reject' => 'ui_af_st_reject');
+                            $af_key = isset($af_state[$af->loan_status]) ? $af_state[$af->loan_status] : 'ui_af_st_other'; ?>
+                        <div style="margin:0 18px 16px;padding:12px 16px;border-radius:10px;border:1px solid rgba(245,158,11,.45);background:rgba(245,158,11,.1);color:var(--text,#111827);">
+                            <strong><?php echo lang('ui_af_st_title'); ?></strong>
+                            <?php echo html_escape(sprintf(lang($af_key), $af->loan_status, $af->loan_code)); ?>
+                        </div>
+                        <?php endif; ?>
                         <div class="af-actions">
                             <?php if ($af_open): ?>
                             <button type="submit" class="btn btn-success"><?php echo lang('ui_af_approve'); ?></button>
