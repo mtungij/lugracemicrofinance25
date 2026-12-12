@@ -2508,13 +2508,25 @@ $this->load->view('admin/search_customer',['customer'=>$customer,'sponser'=>$spo
     }
 
 
-        public function view_Dataloan($customer_id,$comp_id){
+        // $loan_id (optional): the loan to show, e.g. the pending one clicked in
+        // loan_pending; without it the customer's latest loan is shown.
+        public function view_Dataloan($customer_id,$comp_id,$loan_id = null){
     	 $this->load->model('queries');
     	 $comp_id = $this->session->userdata('comp_id');
     	 $customer = $this->queries->get_loanData($customer_id,$comp_id);
     	 $sponser_detail = $this->queries->get_sponser_data($customer_id,$comp_id);
-    	 $loan_form = $this->queries->get_formloanData($customer_id,$comp_id);
+    	 $loan_form = null;
+    	 if ($loan_id) {
+    	   $loan_form = $this->db->query("SELECT * FROM tbl_loans l JOIN tbl_loan_category lc ON lc.category_id = l.category_id JOIN tbl_blanch b ON b.blanch_id = l.blanch_id JOIN tbl_customer c ON c.customer_id = l.customer_id WHERE l.loan_id = ? AND l.customer_id = ? AND l.comp_id = ?",
+    	     array((int) $loan_id, (int) $customer_id, (int) $comp_id))->row();
+    	 }
+    	 if (!$loan_form) {
+    	   $loan_form = $this->queries->get_formloanData($customer_id,$comp_id);
+    	 }
     	 $loan_id = $loan_form->loan_id;
+    	 // Another loan of this customer that is approved or running.
+    	 $other_active = $this->db->where('customer_id', (int) $customer_id)->where('loan_id !=', (int) $loan_id)
+    	   ->where_in('loan_status', array('aproved', 'disbarsed', 'withdrawal', 'out'))->order_by('loan_id', 'DESC')->get('tbl_loans')->row();
     	 $collateral = $this->queries->get_colateral_data($loan_id);
        $loan_history = $this->queries->get_loan_history($customer_id);
          $local_oficer = $this->queries->get_loacagovment_data($loan_id);
@@ -2524,7 +2536,7 @@ $this->load->view('admin/search_customer',['customer'=>$customer,'sponser'=>$spo
     	    // print_r($inc_history);
     	    // echo "</pre>";
     	    // exit();
-    	$this->load->view('admin/view_loan_customer',['customer'=>$customer,'sponser_detail'=>$sponser_detail,'loan_form'=>$loan_form,'collateral'=>$collateral,'local_oficer'=>$local_oficer,'inc_history'=>$inc_history , "loan_history"=>$loan_history]);
+    	$this->load->view('admin/view_loan_customer',['customer'=>$customer,'sponser_detail'=>$sponser_detail,'loan_form'=>$loan_form,'collateral'=>$collateral,'local_oficer'=>$local_oficer,'inc_history'=>$inc_history , "loan_history"=>$loan_history, 'other_active'=>$other_active]);
     }
 
 
@@ -2645,7 +2657,7 @@ $this->load->view('admin/search_customer',['customer'=>$customer,'sponser'=>$spo
       list($t, $errors) = $this->approve_terms($loan, (array) $this->input->get());
       if ($errors) {
         $this->session->set_flashdata('error', implode('<br>', array_map('html_escape', $errors)));
-        return redirect('admin/view_Dataloan/' . (int) $loan->customer_id . '/' . $comp_id);
+        return redirect('admin/view_Dataloan/' . (int) $loan->customer_id . '/' . $comp_id . '/' . (int) $loan->loan_id);
       }
       $plan = $this->queries->loan_preview_schedule($t['amount'], (string) $loan->rate, $t['category']->interest_formular, $t['day'], $t['session']);
       $customer = $this->db->get_where('tbl_customer', array('customer_id' => (int) $loan->customer_id))->row();
@@ -2674,12 +2686,17 @@ $this->load->view('admin/search_customer',['customer'=>$customer,'sponser'=>$spo
       }
       if ($pending->loan_status !== 'open') {
         $this->session->set_flashdata('error', lang('ui_af_err_not_open'));
-        return redirect('admin/view_Dataloan/' . (int) $pending->customer_id . '/' . (int) $comp_id);
+        return redirect('admin/view_Dataloan/' . (int) $pending->customer_id . '/' . (int) $comp_id . '/' . (int) $pending->loan_id);
       }
       list($terms, $term_errors) = $this->approve_terms($pending, (array) $this->input->post());
+      $busy = $this->db->where('customer_id', (int) $pending->customer_id)->where('loan_id !=', (int) $pending->loan_id)
+        ->where_in('loan_status', array('aproved', 'disbarsed', 'withdrawal', 'out'))->count_all_results('tbl_loans');
+      if ($busy > 0) {
+        $term_errors[] = lang('ui_af_err_busy');
+      }
       if ($term_errors) {
         $this->session->set_flashdata('error', implode('<br>', array_map('html_escape', $term_errors)));
-        return redirect('admin/view_Dataloan/' . (int) $pending->customer_id . '/' . (int) $comp_id);
+        return redirect('admin/view_Dataloan/' . (int) $pending->customer_id . '/' . (int) $comp_id . '/' . (int) $pending->loan_id);
       }
       $this->db->where('loan_id', (int) $pending->loan_id)->update('tbl_loans', array(
         'category_id' => (int) $terms['category']->category_id,

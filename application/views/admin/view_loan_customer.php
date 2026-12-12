@@ -414,6 +414,12 @@ $af_days = array(lang('ui_af_d_sun'), lang('ui_af_d_mon'), lang('ui_af_d_tue'), 
                                 <span>&rsaquo;</span>
                             </button>
                         </div>
+                        <?php if ($af_open && !empty($other_active)): ?>
+                        <div style="margin:0 18px 16px;padding:12px 16px;border-radius:10px;border:1px solid rgba(220,38,38,.45);background:rgba(220,38,38,.08);color:var(--text,#111827);">
+                            <strong><?php echo lang('ui_af_busy_title'); ?></strong>
+                            <?php echo html_escape(sprintf(lang('ui_af_busy_text'), $other_active->loan_code, $other_active->loan_status, number_format((float) $other_active->how_loan))); ?>
+                        </div>
+                        <?php endif; ?>
                         <?php if (!$af_open):
                             // Why there is no Approve / Reject: the loan is past the approval step.
                             $af_state = array('aproved' => 'ui_af_st_aproved', 'disbarsed' => 'ui_af_st_disbarsed', 'withdrawal' => 'ui_af_st_running',
@@ -426,7 +432,9 @@ $af_days = array(lang('ui_af_d_sun'), lang('ui_af_d_mon'), lang('ui_af_d_tue'), 
                         <?php endif; ?>
                         <div class="af-actions">
                             <?php if ($af_open): ?>
+                            <?php if (empty($other_active)): ?>
                             <button type="submit" class="btn btn-success"><?php echo lang('ui_af_approve'); ?></button>
+                            <?php endif; ?>
                             <a href="<?php echo base_url("admin/reject_loan/{$af->loan_id}"); ?>" class="btn btn-danger"><?php echo lang('ui_af_reject'); ?></a>
                             <?php endif; ?>
                             <a href="<?php echo base_url("admin/loan_pending"); ?>" class="btn btn-secondary"><?php echo lang('ui_af_back'); ?></a>

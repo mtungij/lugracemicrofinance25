@@ -114,7 +114,7 @@
                     <!-- <a class="dropdown-item" href="</?php echo base_url("admin/view_aggrement/{$loan_pendings->customer_id}/{$loan_pendings->comp_id}"); ?>" target="_blank">
     <i class="icon-eye"></i> mkataba
 </a> -->
-                    <a class="dropdown-item" href="<?php echo base_url("admin/view_Dataloan/{$loan_pendings->customer_id}/{$loan_pendings->comp_id}") ?>"><i class="icon-eye">Ingia</i></a>
+                    <a class="dropdown-item" href="<?php echo base_url("admin/view_Dataloan/{$loan_pendings->customer_id}/{$loan_pendings->comp_id}/{$loan_pendings->loan_id}") ?>"><i class="icon-eye">Ingia</i></a>
                      <a class="dropdown-item" href="<?php echo base_url("admin/delete_loan/{$loan_pendings->loan_id}") ?>" onclick="return confirm('Are you sure?')"><i class="icon-trash">Futa</i></a>
                     </div>
                 </div>
