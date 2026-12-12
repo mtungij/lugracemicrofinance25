@@ -2318,6 +2318,12 @@ $this->load->view('admin/search_customer',['customer'=>$customer,'sponser'=>$spo
 
 
     public function create_loanapplication($customer_id){
+    	$this->load->model('queries');
+    	// One loan at a time: no new request while another is waiting or owed.
+    	if ($busy = $this->queries->customer_busy_loan($customer_id)) {
+    		$this->session->set_flashdata('error', sprintf(lang('ui_one_loan'), $busy->loan_code, $busy->loan_status));
+    		return redirect('admin/search_customer?customer_id=' . (int) $customer_id);
+    	}
     	$this->load->helper('string');
         $this->form_validation->set_rules('comp_id','Company','required');
         $this->form_validation->set_rules('blanch_id','Blanch','required');
@@ -2691,7 +2697,7 @@ $this->load->view('admin/search_customer',['customer'=>$customer,'sponser'=>$spo
       list($terms, $term_errors) = $this->approve_terms($pending, (array) $this->input->post());
       $busy = $this->db->where('customer_id', (int) $pending->customer_id)->where('loan_id !=', (int) $pending->loan_id)
         ->where_in('loan_status', array('aproved', 'disbarsed', 'withdrawal', 'out'))->count_all_results('tbl_loans');
-      if ($busy > 0) {
+      if ($busy > 0) { // another loan approved or still owed
         $term_errors[] = lang('ui_af_err_busy');
       }
       if ($term_errors) {

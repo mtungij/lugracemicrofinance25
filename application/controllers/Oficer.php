@@ -1891,6 +1891,12 @@ public function modify_sponser($sp_id,$customer_id){
 
     public function create_loanapplication($customer_id){
     	$this->block_if_owing($customer_id);
+    	$this->load->model('queries');
+    	// One loan at a time: also no second request while one is waiting.
+    	if ($busy = $this->queries->customer_busy_loan($customer_id)) {
+    		$this->session->set_flashdata('error', sprintf(lang('ui_one_loan'), $busy->loan_code, $busy->loan_status));
+    		return redirect('oficer/search_customer?customer_id=' . (int) $customer_id);
+    	}
     	$this->load->helper('string');
         $this->form_validation->set_rules('comp_id','Company','required');
         $this->form_validation->set_rules('blanch_id','Blanch','required');
@@ -2308,6 +2314,20 @@ public function modify_sponser($sp_id,$customer_id){
 
 
      public function aprove_loan($loan_id){
+        // Own company, still waiting, and the customer has no other loan
+        // approved or owed (one loan at a time).
+        $pending = $this->company_loan($loan_id);
+        if (!$pending || $this->input->method() !== 'post') { show_404(); }
+        if ($pending->loan_status !== 'open') {
+            $this->session->set_flashdata('error', lang('ui_af_err_not_open'));
+            return redirect('oficer/loan_pending');
+        }
+        $other = $this->db->where('customer_id', (int) $pending->customer_id)->where('loan_id !=', (int) $pending->loan_id)
+            ->where_in('loan_status', array('aproved', 'disbarsed', 'withdrawal', 'out'))->count_all_results('tbl_loans');
+        if ($other > 0) {
+            $this->session->set_flashdata('error', lang('ui_af_err_busy'));
+            return redirect('oficer/loan_pending');
+        }
         $this->load->helper('string');
             //Prepare array of user data
         $day = date('Y-m-d H:i');

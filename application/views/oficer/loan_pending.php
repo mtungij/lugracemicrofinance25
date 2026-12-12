@@ -24,6 +24,9 @@
                             </div> 
                         </div> 
                     <?php endif; ?>
+                  <?php if ($das = $this->session->flashdata('error')): ?>
+                    <div class="row"><div class="col-md-12"><div class="alert alert-danger"><?php echo html_escape($das); ?></div></div></div>
+                  <?php endif; ?>
             <div class="row clearfix">
                 <div class="col-lg-12">
                     <div class="card">

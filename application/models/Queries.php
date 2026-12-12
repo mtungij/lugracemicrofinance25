@@ -8838,6 +8838,18 @@ public function get_total_zidi_today($comp_id) {
 	// Due dates follow the loan cycle: daily (day = 1), weekly (7) or monthly
 	// (28-31: same day each calendar month), counted from the day the loan was taken.
 	// Null when the loan has not been given out yet.
+	// One loan at a time: the customer's latest loan that is waiting, approved
+	// or still owed (open, aproved, disbarsed, withdrawal, out), or null.
+	public function customer_busy_loan($customer_id, $except_loan_id = 0)
+	{
+		$this->db->where('customer_id', (int) $customer_id)
+			->where_in('loan_status', array('open', 'aproved', 'disbarsed', 'withdrawal', 'out'));
+		if ($except_loan_id) {
+			$this->db->where('loan_id !=', (int) $except_loan_id);
+		}
+		return $this->db->order_by('loan_id', 'DESC')->limit(1)->get('tbl_loans')->row();
+	}
+
 	// Repayment plan for a loan that is not given yet ("if approved and given
 	// today"). Same interest formulas as Admin::disburse; the first repayment is
 	// one period after $start. Returns totals + rows (no, date, due, paid_sum, balance).

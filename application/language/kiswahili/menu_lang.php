@@ -789,6 +789,7 @@ $lang['ui_off_access_note'] = 'Ruhusa hizi zinafanya kazi kwenye paneli ya maafi
 $lang['ui_off_access_old'] = 'Afisa huyu bado anatumia privilege za zamani. Visanduku hapa chini vimejazwa kutoka kwenye privilege hizo; ukihifadhi, afisa atahamia kwenye Ruhusa za mfumo.';
 $lang['ui_off_access_title'] = 'Tawi: %s';
 $lang['ui_officer'] = 'Afisa';
+$lang['ui_one_loan'] = 'Mteja huyu tayari ana mkopo (%1$s, hali %2$s). Mkopo mwingine unatolewa baada ya huo kumalizika.';
 $lang['ui_optional'] = 'si lazima';
 $lang['ui_outstanding_balance'] = 'Salio Linalodaiwa';
 $lang['ui_owing_back'] = 'Rudi kutafuta mteja';

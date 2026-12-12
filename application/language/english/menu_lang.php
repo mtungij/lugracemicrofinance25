@@ -791,6 +791,7 @@ $lang['ui_off_access_note'] = 'This access works in the officer panel, on this b
 $lang['ui_off_access_old'] = 'This officer still uses the old privileges. The boxes below are filled from them; when you save, the officer moves to System Access.';
 $lang['ui_off_access_title'] = 'Branch: %s';
 $lang['ui_officer'] = 'Officer';
+$lang['ui_one_loan'] = 'This customer already has a loan (%1$s, status %2$s). A new loan can be given only after it is finished.';
 $lang['ui_optional'] = 'optional';
 $lang['ui_outstanding_balance'] = 'Outstanding Balance';
 $lang['ui_owing_back'] = 'Back to search';
